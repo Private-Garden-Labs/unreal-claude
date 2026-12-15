@@ -4,16 +4,17 @@ This is a source port for Unreal Engine 5.9. The Mac build and GPU tests still n
 
 ## Build and test
 
-Clone the public source repository and copy the separately supplied `RuralAustralia-Content-*.zip` and `.zip.sha256` files to Downloads. Verify the checksum and extract the archive into a fresh clone. Substitute the actual timestamp for `STAMP`.
+Use an account with read access to the private `Private-Garden-Labs/unreal-claude-assets` repository. Authenticate Git for GitHub HTTPS first. If you use Homebrew, install Git LFS with `brew install git-lfs`. For a fresh checkout run
 
 ```bash
-git clone https://github.com/Private-Garden-Labs/unreal-claude.git
+git lfs install
+git clone --recurse-submodules https://github.com/Private-Garden-Labs/unreal-claude.git
 cd unreal-claude
-archive=RuralAustralia-Content-STAMP.zip
-(cd ~/Downloads && shasum -a 256 -c "$archive.sha256") && ditto -x -k "$HOME/Downloads/$archive" .
+git -C RuralAustralia/Content lfs pull
+git -C RuralAustralia/Content lfs fsck
 ```
 
-The resulting `RuralAustralia/Content` folder must be beside the `.uproject`. Keep this folder out of Git. The editor tools generate portions of the district but cannot recreate the base maps, rigs or animation library. If you have the full Mac source export instead, copy only its `RuralAustralia/Content` directory into the checkout so Git remains the source of the code.
+For an existing source checkout with no local asset edits, pull the source and run `git submodule update --init -- RuralAustralia/Content` before the two LFS commands above. If you previously unpacked a ZIP into that folder, use a fresh clone to avoid overwriting it. The public repository records only the private repository URL and pinned revision. Keep the actual maps, rigs and animation library private.
 
 Install the Mac version of Unreal Engine 5.9, full Xcode and its Metal Toolchain component. Launch Xcode once to complete setup. Epic lists Xcode 26.1.1 as recommended and flags 26.4 as incompatible in its [macOS requirements](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine).
 

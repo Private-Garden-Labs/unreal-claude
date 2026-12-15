@@ -51,9 +51,22 @@ if [[ "$action" == --test ]]; then
     exit 0
 fi
 
+content="$root/RuralAustralia/Content"
+map="$content/RuralAustralia/Maps/RuralAustralia_Example_01.umap"
+[[ -s "$map" ]] || die "Missing game content. Install Git LFS and run git submodule update --init -- RuralAustralia/Content (see MAC.md)."
+if [[ -e "$content/.git" ]]; then
+    git -C "$content" lfs version >/dev/null || die "Install Git LFS first (see MAC.md)."
+    missing="$(git -C "$content" ls-files --deleted)"
+    [[ -z "$missing" ]] || die "Tracked game files are missing. Check git -C RuralAustralia/Content status."
+fi
+# A locally edited binary can also be marked '-' by lfs ls-files. Check actual pointer headers.
+while IFS= read -r -d '' asset; do
+    if grep -aq '^version https://git-lfs.github.com/spec/v1' "$asset"; then
+        die "Unresolved LFS pointer at $asset. Run git -C RuralAustralia/Content lfs pull."
+    fi
+done < <(find "$content" -name .git -prune -o -type f -size -1025c -print0)
 for file in "$uat" "$project" "$plugin/RuralExplorer.uplugin" "$plugin/Shaders/Private/PrepareMetalFX.usf" \
-    "$plugin/Source/RuralMetalFX/Private/MetalFXScaler.mm" "$root/RuralAustralia/AgentBridge/runner.cjs" \
-    "$root/RuralAustralia/Content/RuralAustralia/Maps/RuralAustralia_Example_01.umap"; do
+    "$plugin/Source/RuralMetalFX/Private/MetalFXScaler.mm" "$root/RuralAustralia/AgentBridge/runner.cjs"; do
     [[ -s "$file" ]] || die "Required file missing at $file. Check the extraction and UE_ROOT."
 done
 version="$engine/Build/Build.version"

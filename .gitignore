@@ -1,7 +1,7 @@
 # Builds and per-machine data
 /Builds/
 /Play/
-# Game content is transferred separately. Never commit asset packs or vendor SDKs.
+# Content is a private submodule. Keep loose assets and vendor SDKs out of public Git.
 /RuralAustralia/Content/
 /RuralAustralia/Plugins/DLSS/
 /RuralAustralia/Plugins/StreamlineNGXCommon/
@@ -9,6 +9,7 @@
 *.umap
 *.ubulk
 *.uexp
+*.uptnl
 
 # Unreal outputs, generated assets, local builds and archives
 Binaries/

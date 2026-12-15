@@ -3,7 +3,10 @@
 For Apple Silicon builds follow `MAC.md` and use `bash Build-Mac.sh --verify`.
 The Windows packaging and publication steps below apply only to Windows.
 Keep both platforms working. The public GitHub repo contains source only.
-Keep Unreal content, vendor plugins, builds and local data out of Git.
+Keep Unreal content in the private Git LFS submodule at `RuralAustralia/Content`.
+Run `git submodule update --init -- RuralAustralia/Content` on a fresh checkout
+with Git LFS installed. Push private asset commits before updating the public
+submodule pointer. Keep vendor plugins, builds and local data out of Git.
 
 Keep this a standalone Windows exploration game. The user launches
 `Play/RuralAustralia.exe` without opening Unreal Editor. Keep the whole

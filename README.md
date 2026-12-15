@@ -1,8 +1,19 @@
 # Rural Australia
 
-This repository contains UE 5.9 source, configuration, shaders and authoring tools. **A fresh clone needs the separate game content archive.** Maps, characters and animation data cannot all be regenerated from code. Keep the content backed up separately.
+This repository contains UE 5.9 source, configuration, shaders and authoring tools. The game also needs the **private Git LFS submodule** at `RuralAustralia/Content`. You need read access to `Private-Garden-Labs/unreal-claude-assets` to build. A normal public clone downloads only the source.
 
-For Apple Silicon, follow [the Mac setup and verification guide](MAC.md). On a machine with the full project, run `.\Export-Mac.ps1 -ContentOnly` to refresh the private transfer archive.
+Install Git LFS, authenticate Git with GitHub, then run these commands from the source checkout. Start with an empty or absent Content directory. If you have an older ZIP extraction, keep it as a backup and use a fresh checkout.
+
+```sh
+git lfs install
+git submodule update --init -- RuralAustralia/Content
+git -C RuralAustralia/Content lfs pull
+git -C RuralAustralia/Content lfs fsck
+```
+
+After pulling source changes, run the submodule update again to select the matching assets. Close Unreal first and preserve any local asset edits. To publish asset changes, create a branch in the submodule, commit there, and push to the private remote first. Once the asset commit is available, commit the updated submodule pointer in the source repository. Never copy raw assets or LFS pointer files into the public source history.
+
+For Apple Silicon, follow [the Mac setup and verification guide](MAC.md). For an offline transfer, `.\Export-Mac.ps1 -ContentOnly` creates a private archive from hydrated local assets.
 
 Windows builds also require the local NVIDIA DLSS and StreamlineNGXCommon plugins for UE 5.9 and the SDK described in AGENTS.md. On a machine with the packaged game, start `Play/RuralAustralia.exe` and keep the Play directory together. The game runs without Unreal Editor. The local project registry sits beside Play.
 

@@ -1,0 +1,3 @@
+[submodule "RuralAustralia/Content"]
+	path = RuralAustralia/Content
+	url = https://github.com/Private-Garden-Labs/unreal-claude-assets.git

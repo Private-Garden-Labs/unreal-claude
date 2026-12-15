@@ -1,0 +1,16 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "Rural Explorer",
+    "EnabledByDefault": false,
+    "Modules": [
+        { "Name": "RuralMetalFX", "Type": "Runtime", "LoadingPhase": "PostConfigInit", "PlatformAllowList": ["Mac"] },
+        { "Name": "RuralExplorer", "Type": "Runtime", "LoadingPhase": "Default" },
+        { "Name": "RuralAuthoring", "Type": "Editor", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "DLSS", "Enabled": true, "PlatformAllowList": ["Win64"] },
+        { "Name": "EnhancedInput", "Enabled": true }
+    ]
+}

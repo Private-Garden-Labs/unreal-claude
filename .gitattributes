@@ -1,0 +1,10 @@
+* text=auto
+Build-Mac.sh text eol=lf
+*.uasset binary
+*.umap binary
+*.ubulk binary
+*.dll binary
+*.lib binary
+*.exe binary
+*.png binary
+*.jpg binary

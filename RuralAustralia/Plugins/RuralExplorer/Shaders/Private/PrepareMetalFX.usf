@@ -1,0 +1,28 @@
+#include "/Engine/Private/Common.ush"
+
+Texture2D<float4> InputColor;
+Texture2D<float> InputDepth;
+Texture2D<float4> InputVelocity;
+RWTexture2D<float4> OutColor;
+RWTexture2D<float> OutDepth;
+RWTexture2D<float2> OutMotion;
+int2 InputOrigin;
+int2 InputSize;
+
+// Crop the padded scene targets and convert UE's encoded NDC velocities to
+// current-to-previous pixel displacements, including camera-only motion.
+[numthreads(8, 8, 1)]
+void PrepareMetalFXCS(uint2 Pixel : SV_DispatchThreadID)
+{
+    if (any(Pixel >= uint2(InputSize))) return;
+    int3 P = int3(InputOrigin + int2(Pixel), 0);
+    float Z = InputDepth.Load(P);
+    float4 Encoded = InputVelocity.Load(P);
+    float2 NDC = ((Pixel + 0.5) / InputSize) * float2(2, -2) + float2(-1, 1);
+    float4 Previous = mul(float4(NDC, Z, 1), View.ClipToPrevClip);
+    float2 V = Previous.w > 1e-5 ? NDC - Previous.xy / Previous.w : float2(0, 0);
+    if (Encoded.x > 0) V = DecodeVelocityFromTexture(Encoded).xy;
+    OutMotion[Pixel] = clamp(V, -2.0, 2.0) * float2(-0.5, 0.5) * InputSize;
+    OutColor[Pixel] = InputColor.Load(P);
+    OutDepth[Pixel] = Z;
+}

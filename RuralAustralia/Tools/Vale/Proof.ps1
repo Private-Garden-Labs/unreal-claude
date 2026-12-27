@@ -7,6 +7,7 @@ param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag='',
     [ValidateRange(1,999999997)][int]$Series=(Get-Random -Minimum 1 -Maximum 999999997),
     [switch]$VerifyDefaults,
+    [switch]$StopOnFailure,
     [switch]$Editor
 )
 # Default to the package in the stable firewall-approved directory.
@@ -97,6 +98,7 @@ function Invoke-ValeProofCase {
     $outcomes.Add([pscustomobject]$entry)
     [ordered]@{build=$build;series=$Series;results=$outcomes} |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$homeReview\$Tag-$Series.json" -Encoding UTF8
+    if ($StopOnFailure -and !$entry.ok) { throw "$label failed. $($entry.error)" }
 }
 
 function Invoke-ValeAuthorityCase {

@@ -27,9 +27,10 @@ PLOTS=((-83.11,67.82),(-81.79,67.88),(-80.46,68.14))
 # Same order as the plot roots. The warden watches the central strip.
 WORK=((-83.11,67.04),(-81.79,66.38),(-80.46,67.31))
 PEG=(-81.91,67.34)
-STACK=(-13.10,-40.65)
-WEAVER=(-11.11,-39.37)
-RACK=(-10.42,-39.44)
+# Set the loom back from the diagonal home path. Keep the weaver's reach fixed.
+STACK=(-13.10,-39.15)
+WEAVER=(STACK[0]+1.99,STACK[1]+1.28)
+RACK=(STACK[0]+2.68,STACK[1]+1.21)
 GROWTH=9
 
 

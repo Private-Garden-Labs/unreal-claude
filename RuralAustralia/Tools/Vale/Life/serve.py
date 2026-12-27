@@ -133,9 +133,11 @@ def main():
     parser.add_argument("--seed", type=int, help="New-world seed, must match on reuse")
     parser.add_argument("--provider", choices=PROVIDERS)
     parser.add_argument("--model", default="", help="Model ID for the selected provider")
-    parser.add_argument("--budget", type=int, default=12, help="External attempts per rolling 24 hours")
+    parser.add_argument("--budget", type=int, default=12, help="Decisions per rolling 24 hours")
     args = parser.parse_args()
-    if bool(args.provider) != bool(args.model):
+    if args.provider == "miller" and args.model:
+        parser.error("The local miller does not use a model.")
+    if args.provider != "miller" and bool(args.provider) != bool(args.model):
         parser.error("Choose --provider and --model together.")
     if args.provider == "codex" and args.model != "default":
         parser.error("Use --model default with your local Codex CLI.")

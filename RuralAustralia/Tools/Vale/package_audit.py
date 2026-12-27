@@ -110,7 +110,10 @@ def check(dest,folder,baseline):
             roots.add(survey["turf"]["texture"])
             roots.add("/Game/Vale/Biomes/Contact/MPC_Vale_Pressure")
         if "springs" in survey:
-            roots.update(m["mesh"].partition(".")[0] for m in survey["springs"]["sites"].values())
+            # Spring recipes store names relative to Water.assets.ROOT.
+            for site in survey["springs"]["sites"].values():
+                mesh = site["mesh"].partition(".")[0]
+                roots.add("/Game/Vale/Water/" + mesh if mesh.startswith("Springs/") else mesh)
         if "cleft" in survey:
             from Headwaters import gneiss,echo
             roots.update((echo.SUBMIX,echo.PRESET,echo.RESPONSE,gneiss.ROOT+gneiss.STONE,

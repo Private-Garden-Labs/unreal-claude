@@ -1,5 +1,11 @@
 # Aster Vale
 
+Start with [VALE-INDEX.md](VALE-INDEX.md) and `.\Vale.ps1 status` for current
+builds, authoring commands and targeted tests. Default to one agent and one
+agreed milestone. Use compact reports and matching views, then inspect the
+specific failures. Finish the requested verification and delivery before
+starting unrelated improvements.
+
 For Apple Silicon builds follow `MAC.md` and use `bash Build-Mac.sh --verify`.
 The Windows packaging and publication steps below apply only to Windows.
 Keep both platforms working. The public GitHub repo contains source only.

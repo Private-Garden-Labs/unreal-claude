@@ -58,6 +58,7 @@ git -C RuralAustralia/Content lfs fsck
 
 Preserve local asset edits before changing submodule revisions. Push private asset commits first. Only then update the public submodule pointer.
 
+* [Quick reference](VALE-INDEX.md) lists the commands for build status, settlement studies, resident replay and checks.
 * [Build and test instructions](AGENTS.md) cover UE 5.9, the local DLSS plugins, preview testing and publication.
 * [Apple Silicon](MAC.md) covers the separate platform build and transfer workflow.
 * [World building](VALE.md) explains the hydrology, terrain, biome and assembly pipeline.

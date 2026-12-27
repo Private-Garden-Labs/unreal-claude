@@ -23,8 +23,8 @@ inline const FVector People[]={
     FVector(-8046.00,6731.00,579.17),
 };
 inline const FVector Peg=FVector(-8191.00,6734.00,580.95);
-inline const FVector Stack=FVector(-1310.00,-4065.00,918.73);
-inline const FVector Weaver=FVector(-1111.00,-3937.00,920.21);
+inline const FVector Stack=FVector(-1310.00,-3915.00,922.68);
+inline const FVector Weaver=FVector(-1111.00,-3787.00,923.34);
 
 struct FStem { FVector Foot; double Heading, Scale; };
 inline const FStem Roots[3][9]={

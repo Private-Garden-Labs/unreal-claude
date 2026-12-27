@@ -71,8 +71,9 @@ def check():
         def p(a,b): return origin+u.Vector(a*100.,b*100.,102.)
         return u.SystemLibrary.capsule_trace_single_by_profile(
             world,p(*first),p(*second),radius,94.,"Pawn",False,[],u.DrawDebugTrace.NONE,True)
-    lane=tuple(a-b for a,b in zip(basin.NODES["Fork"],(-13.1,-40.65)))
-    weave=(1.99,1.28)
+    from Hamlet.rush_plan import STACK, WEAVER
+    lane=tuple(a-b for a,b in zip(basin.NODES["Fork"],STACK))
+    weave=tuple(a-b for a,b in zip(WEAVER,STACK))
     strokes=[(lane,weave),(weave,(1.99,2.77))]
     for i in range(6):
         x=(i-2.5)*.51

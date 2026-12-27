@@ -143,12 +143,41 @@ class Claude(Adapter):
 
 
 ADAPTERS = {cls.name: cls for cls in (OpenAI, Claude)}
-PROVIDERS = (*ADAPTERS, "codex")
+class Miller:
+    """Local decision policy for the fixed greeting. No CLI, API or credentials."""
+    name, preset = "miller", True
+    questions = ("", "What are you planning today?")
+
+    def request(self, view, words):
+        if view["identity"]["id"] != "tom" or words not in self.questions:
+            return None
+        stores = view["local"]
+        helped = view["personal"]["help"]
+        if stores["debris"]:
+            return "The feed's clogged. I'll keep the sacks dry until Nell clears it.", "continue"
+        if helped and helped < view["day"] and stores["flour"] >= 6:
+            return (f"I remember your trip from the farm. We've got {stores['flour']} measures "
+                    "of flour put by now. I'll give the stones a rest."), "continue"
+        if "grind" in view["permitted"] and (helped or stores["flour"] < 6):
+            return ("I remember you carrying Iona's grain. Stay and hear the stones turn."
+                    if helped else "The flour bin's getting low. I'll start another sack."), "grind"
+        if view["ford_closed"]:
+            return "Use Bell Bridge today. I'd rather wait for grain than lose the cart.", "continue"
+        if helped:
+            return "You gave us a hand with the grain. I haven't forgotten.", "continue"
+        return "I'm counting sacks. If I lose my place I'll have to start again.", "continue"
+
+
+PROVIDERS = (*ADAPTERS, "codex", "miller")
 
 
 def configured(name, model):
     if not name:
         return None
+    if name == "miller":
+        if model:
+            raise ValueError("The local miller does not use a model.")
+        return Miller()
     if name == "codex":
         from codex_client import Codex
         try:
@@ -172,6 +201,9 @@ class Reasoner:
         self.cache = {}
 
     def ask(self, observation, words):
+        if isinstance(self.provider, Miller):
+            if observation["identity"]["id"] != "tom":
+                return None
         if getattr(self.provider, "preset", False) and words not in self.provider.questions:
             return None
         digest = hashlib.sha256(json.dumps([observation, words], sort_keys=True).encode()).digest()

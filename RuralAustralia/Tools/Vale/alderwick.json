@@ -1,0 +1,6 @@
+{
+  "name": "Alderwick",
+  "lane_width_m": 5,
+  "north": ["farm", "barn", "cottage"],
+  "south": ["cabin", "well", "market"]
+}

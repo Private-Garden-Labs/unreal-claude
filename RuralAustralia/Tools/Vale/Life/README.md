@@ -224,6 +224,12 @@ When `-ValeServer` starts without a valid link, the game tries the last known au
 
 This service is designed for one trusted local player. The game handles proximity. The server does not independently track player transforms. Python's [HTTP server](https://docs.python.org/3/library/http.server.html) is appropriate here only as a local development interface. Do not expose it on a network or forward its port.
 
+### Tom's local decisions
+
+Run `.\Vale.ps1 miller` from the repository root to test an isolated delivery, a night away and a second meeting. It uses a temporary SQLite world. A successful visit records a decision to grind, a flour increase and a decision to return to the routine on the following day.
+
+To try this policy with the optional authority, add `--provider miller` to the server command above and launch the game with `-ValeServer -ValeAI`. Leave out `--model`. No provider credentials or external requests are involved. A greeting with Tom considers the grain delivery, the flour bin and the mill feed. Other residents continue their normal routines. The decision budget and native action checks still apply. The four local T topics remain available.
+
 ### Optional reasoning
 
 For the [preset-only Codex adapter](CODEX.md), the authority signals `preset:true`. With explicit opt-in, an ordinary E or X greeting can prompt that adapter. The T panel keeps its four local topics without a text editor.

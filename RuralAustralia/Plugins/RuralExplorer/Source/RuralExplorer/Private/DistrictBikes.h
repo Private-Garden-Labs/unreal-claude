@@ -23,6 +23,7 @@ public:
     bool RideView(FMinimalViewInfo& View,bool FirstPerson) const;
     FText Hint(const APawn* Player) const;
     bool Riding() const { return MountIndex!=INDEX_NONE; }
+    friend class FExplorerFeedback;
     void Stop();
     void Travel(int32 StopNumber);
 private:
@@ -32,6 +33,7 @@ private:
     struct FBike
     {
         FTransform Dock;
+        int32 HomeStop=INDEX_NONE;
         TWeakObjectPtr<USceneComponent> Frame,Fork,Saddle;
         TWeakObjectPtr<UStaticMeshComponent> Stand,Rear,Front,Cranks,Pedals[2];
         double SaddleLift=0,Crank=.24,Wheel=0;
@@ -40,7 +42,8 @@ private:
     int32 Nearby(const APawn* Player) const;
     void Mount(int32 Index,APlayerController* PC,USkeletalMeshComponent* Body);
     void Place(FBike& Bike,double Angle);
-    void Simulate(float Dt,float Drive,float Turn,bool Brake);
+    void Simulate(float Dt,float Drive,float Turn,float Lever);
+    float BrakePressure=0;
     bool FitWheels(FVector& Base,const FVector& Direction,double& Pitch,const FCollisionQueryParams& Query) const;
     bool Advance(double Step);
     void ChooseFoot(int32 RequiredSide=0);
@@ -50,7 +53,7 @@ private:
     FTransform EdgePose;
     FRotator WalkLook;
     FVector OutsidePoint,OutsideNormal;
-    double ApproachTime=0,Settled=0,BlockedUntil=0;
+    double ApproachTime=0,Settled=0,BlockedUntil=0,RideHelpUntil=0;
     bool bRigActive=false;
     bool FindEdge(int32 Side);
     void Approach(float Dt);

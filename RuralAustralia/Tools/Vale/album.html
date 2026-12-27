@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aster Vale · Field notes</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fine:#3a443e;--ink:#f1eee0;--soft:#aab8ae;--accent:#e0bb79}
+body{margin:0;color:var(--ink);background:#121a17;font:15px/1.53 "Segoe UI",sans-serif}
+button,select{cursor:pointer;font:inherit;background:transparent;color:inherit;border:1px solid var(--fine);border-radius:5px;padding:8px 14px}
+option,optgroup{background:#1c2a23}
+button:hover,a:hover{color:white;border-color:var(--accent)}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+:focus-visible{outline:2px solid #ffd387;outline-offset:3px}
+main{width:min(1640px,93vw);margin:auto}
+header,footer,.row{display:flex;align-items:center;gap:14px}
+header{margin:21px 0}
+header .mark{display:flex;gap:12px;align-items:center;margin-right:auto}
+svg{color:var(--accent);width:35px}
+strong,h1{font:normal 25px/1.12 Georgia,serif}
+small{font:600 10.5px/1.5 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:2px;display:block;color:var(--soft)}
+#count{min-width:60px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--soft)}
+#select{max-width:39vw;text-overflow:ellipsis}
+figure{margin:0;width:100%;position:relative;background:#0d120f;isolation:isolate;overflow:hidden}
+#stage{aspect-ratio:var(--ratio,16/9);width:min(100%,calc((100vh - 278px) * var(--s,1.7778)));margin:auto;min-width:0;position:relative;max-height:76vh}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#top{clip-path:inset(0 0 0 var(--at))}
+#edge{position:absolute;left:var(--at);height:100%;width:1px;top:0;background:#fff9e4;pointer-events:none}
+#edge b{position:absolute;top:50%;transform:translate(-50%,-50%);white-space:nowrap;letter-spacing:6px;border-radius:50%;background:#17251ec9;border:1px solid #eee6d4;color:white;font:600 19px/36px Georgia;text-align:center;padding-left:6px;width:38px;height:38px}
+[hidden]{display:none!important}
+#slide{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+#stage:has(#slide:focus-visible){outline:3px solid var(--accent);outline-offset:-3px}
+.tag{position:absolute;bottom:15px;background:#0d1712dc;color:white;letter-spacing:.6px;padding:5px 11px;font-size:13px;border-radius:3px;pointer-events:none}
+#left{left:16px}
+#right{right:16px}
+#details{display:grid;grid-template-columns:3fr 4fr 2fr;align-items:start;gap:34px;padding:23px 0}
+h1{font-size:clamp(23px,2.4vw,37px);letter-spacing:-.7px;margin:6px 0}
+p{margin:0;color:#d0d6cb}
+#details p{max-width:64ch}
+#recording{display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#recording audio{height:32px;width:min(100%,276px)}
+#recording span{color:var(--soft);font-size:12px}
+#chapter{color:var(--accent)}
+#files{display:grid;gap:5px;justify-items:end;font-size:13px}
+footer{justify-content:space-between;font-size:12px;color:var(--soft);border-top:1px solid var(--fine);padding:12px 0 22px}
+@media (max-width:840px),(max-height:530px){
+ main{width:95vw}
+ header{gap:7px;flex-wrap:wrap;margin:15px 0}
+ #select{max-width:none;flex-basis:100%;order:5}
+ #stage{width:100%;max-height:none}
+ #details{grid-template-columns:1fr;gap:9px;padding:17px 4px}
+ #files{justify-items:start}
+ footer{flex-wrap:wrap;gap:6px}
+}
+</style>
+<main>
+<header>
+ <div class="mark">
+ <svg viewBox="0 0 40 44" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+ <circle cx="20" cy="21" r="18"/><path d="M3 25l9-10 5 5 7-11 13 17M8 29c5-7 12-1 16-6M29 27c-12 6-14 3-16 7m17-2-9 5"/>
+ </svg>
+ <div><strong>Aster Vale</strong><small>Field notes</small></div>
+ </div>
+ <select id="select" aria-label="Photograph"></select>
+ <span id="count"></span>
+ <button id="back" aria-label="Previous photograph" title="Previous">←</button>
+ <button id="next" aria-label="Next photograph" title="Next">→</button>
+</header>
+<figure>
+ <div id="stage">
+  <img id="base" alt=""><img id="top" alt="">
+  <div id="edge"><b>‹›</b></div>
+  <span class="tag" id="left"></span><span class="tag" id="right"></span>
+  <input id="slide" type="range" min="0" max="100" value="50" aria-label="Reveal more of the earlier view">
+ </div>
+</figure>
+<section id="details" aria-live="polite">
+ <div><small id="chapter"></small><h1 id="where"></h1></div>
+ <div><p id="notes"></p><div id="recording" hidden></div></div><div id="files"></div>
+</section>
+<footer><span id="advice"></span><span id="build"></span>
+<a href="../Library/Library.html">Field library</a><a href="Album.json">Capture records</a></footer>
+</main>
+<script>
+"use strict";
+const book=/*PHOTOGRAPHS*/;
+const $=id=>document.getElementById(id);
+const entries=[];
+for(const group of book.chapters){
+ const list=document.createElement("optgroup");list.label=group.title;
+ for(const entry of group.entries){
+  const option=document.createElement("option");option.textContent=entry.title;option.value=entry.id;
+  list.append(option);entries.push({...entry,chapter:group.title});
+ }
+ $("select").append(list);
+}
+let current=-1;
+function choose(){
+ const idx=entries.findIndex(n=>"#"+n.id===location.hash);
+ current=idx<0?0:idx;
+ const e=entries[current],a=e.images[0],b=e.images[1];
+ $("count").textContent=String(current+1).padStart(2,"0")+" / "+entries.length;
+ $("where").textContent=e.title;$("chapter").textContent=e.chapter;
+ $("notes").textContent=e.description;$("select").value=e.id;
+ const clip=$("recording");clip.querySelector("audio")?.pause();clip.replaceChildren();clip.hidden=!e.audio;
+ if(e.audio){
+   const player=document.createElement("audio"),label=document.createElement("span");
+   player.controls=true;player.preload="none";player.src=e.audio.src;
+   player.setAttribute("aria-label","Game audio · "+e.title);
+   label.textContent="Stereo game mix · "+Math.round(e.audio.seconds)+" s";
+   clip.append(player,label);
+ }
+ $("base").src=a.src;$("base").alt=e.title+" — "+e.labels[0];
+ $("stage").style.setProperty("--s",a.width/a.height);
+ $("stage").style.setProperty("--ratio",a.width+" / "+a.height);
+ for(const id of ["top","edge","slide","right","left"])$(id).hidden=!b;
+ if(b){
+  $("top").src=b.src;$("top").alt=e.title+" — "+e.labels[1];
+  $("left").textContent=e.labels[0];$("right").textContent=e.labels[1];
+  $("slide").value=50;split();
+ }
+ $("files").replaceChildren();
+ e.images.forEach((f,i)=>{
+  const raw=document.createElement("a");
+  raw.href=f.src;raw.textContent=e.labels[i]+" · "+f.width+" × "+f.height;
+  raw.title=f.backend+" ‧ "+f.label;raw.target="_blank";raw.rel="noopener";
+  $("files").append(raw);
+ });
+ const record=e.images.at(-1);
+ $("build").textContent=record.backend+(record.build?" · "+record.build:"");
+ $("advice").textContent=b?"Drag the divider to compare the original captures.":"Use the arrow keys to visit another location.";
+}
+function turn(by){location.hash=entries[(current+by+entries.length)%entries.length].id}
+function split(){
+ const v=+$("slide").value;
+ $("stage").style.setProperty("--at",v+"%");
+ $("left").hidden=v<25;$("right").hidden=v>75;
+}
+$("slide").oninput=split;
+$("select").onchange=()=>location.hash=$("select").value;
+$("next").onclick=()=>turn(1);$("back").onclick=()=>turn(-1);
+window.addEventListener("keydown",ev=>{
+ if(ev.target.matches("input,select,audio")||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+ if(ev.key==="ArrowLeft")turn(-1);else if(ev.key==="ArrowRight")turn(1);
+});
+window.onhashchange=choose;choose();
+</script>
+</html>

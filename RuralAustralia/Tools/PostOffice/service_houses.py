@@ -301,7 +301,9 @@ def storefront(i,side,eu,h,paint,clock,crate):
         # Railway parcels office. Project the clock above a deep platform canopy.
         cy=-161 if eu else -294
         box(timber,0,cy*.5,458,176,-cy+17,183,espresso)
-        clock(cy-13,477,72)
+        # Redgum's clock was stopped by the flood. Bell Street is still
+        # set to the hour of the postmaster's reopening ceremony.
+        clock(cy-13,477,72,10 if eu else 4,10 if eu else 12)
         for s in (-1,1):
             rail(flat,(s*107,cy,371),(s*58,cy,452),8,8,brass)
             rail(flat,(s*66,cy,388),(s*66,-45,388),10,11,bronze)
@@ -367,7 +369,11 @@ def storefront(i,side,eu,h,paint,clock,crate):
             rail(flat,(x,end,183),(x+dx*5,end,93),4,4,bronze)
             box(flat,x+dx*4,end,109,6,89,98,ink)
         crate(x,end,62,107,85,92)
-        for dx,b in ((-51,0),(50,0),(0,69)):crate(314+dx,y,7+b,98,87,69)
+        if eu:
+            for dx,b in ((-51,0),(50,0),(0,69)):crate(314+dx,y,7+b,98,87,69)
+        else:
+            from high_street import flood_bike
+            flood_bike(322,y)
         for k in (-1,1):
             x=k*172
             box(timber,x,-54,140,66,18,256,oak)

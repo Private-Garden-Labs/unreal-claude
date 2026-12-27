@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$ContentOnly)
+param([switch]$ContentOnly,[switch]$Check)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression
@@ -7,20 +7,31 @@ Add-Type -AssemblyName System.IO.Compression
 # Package only the game sources and cook inputs. The Mac builds native modules locally.
 $root = $PSScriptRoot
 $content = Join-Path $root 'RuralAustralia/Content'
-if (!(Test-Path -LiteralPath "$content/RuralAustralia/Maps/RuralAustralia_Example_01.umap")) {
+if (!(Test-Path -LiteralPath "$content/Vale/Regions/L_AsterVale.umap")) {
     throw 'Missing game content. Initialize the private submodule as described in README.md.'
 }
 if (Test-Path -LiteralPath "$content/.git") {
-    $missing = git -C $content ls-files --deleted
-    if ($LASTEXITCODE -ne 0 -or $missing) { throw 'Check missing files with git -C RuralAustralia/Content status.' }
+    $missing = @(git -C $content -c core.quotepath=false ls-files --deleted)
+    if ($LASTEXITCODE -ne 0) { throw 'Could not list tracked game files.' }
+    if ($missing.Count) {
+        $archive = Join-Path $root 'RuralAustralia/Saved/Vale/Retired'
+        $retired = @(Get-Content -LiteralPath "$archive/Packages.txt" -Encoding UTF8)
+        foreach ($name in $missing) {
+            if ($name -cnotin $retired -or !(Test-Path -LiteralPath "$archive/Content/$name" -PathType Leaf) -or
+                (Get-Item -LiteralPath "$archive/Content/$name").Length -eq 0) {
+                throw "Missing tracked content $name. Check git -C RuralAustralia/Content status."
+            }
+        }
+    }
 }
 $plugin = 'RuralAustralia/Plugins/RuralExplorer'
 $files = @(
-    'Build-Mac.sh', 'MAC.md', 'RuralAustralia/RuralAustralia.uproject',
-    'RuralAustralia/AgentBridge/runner.cjs', "$plugin/RuralExplorer.uplugin"
+    'Build-Mac.sh', 'MAC.md', 'VALE.md', 'CATALOG.md', 'RuralAustralia/RuralAustralia.uproject',
+    "$plugin/RuralExplorer.uplugin"
 )
 $inputs = [ordered]@{
     'RuralAustralia/Config' = @('.ini')
+    'RuralAustralia/Tools/Vale' = @('.py', '.md', '.h', '.cpp', '.sh', '.html', '.json', '.mjs')
     "$plugin/Source" = @('.h', '.cpp', '.mm', '.cs')
     "$plugin/Shaders" = @('.usf', '.ush')
     'RuralAustralia/Content' = @('.uasset', '.umap', '.ubulk', '.uexp', '.uptnl')
@@ -32,15 +43,24 @@ if ($ContentOnly) {
 foreach ($dir in $inputs.Keys) {
     $extensions = $inputs[$dir]
     $files += @(Get-ChildItem -LiteralPath (Join-Path $root $dir) -Recurse -File |
-        Where-Object { $_.Extension -in $extensions } |
+        Where-Object { $_.Extension -in $extensions -and $_.FullName -notmatch '[\\/]Tools[\\/]Vale[\\/].*\b(Saved|Intermediate|__pycache__)[\\/]' } |
         ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\','/') })
 }
 
+$bytes = [int64]0
 foreach ($name in $files) {
     $item = Get-Item -LiteralPath (Join-Path $root $name)
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -eq 0) {
+        throw "Unexpected source file at $name"
+    }
+    $bytes += $item.Length
     if ($item.Length -le 1024 -and [IO.File]::ReadAllText($item.FullName).StartsWith('version https://git-lfs.github.com/spec/v1')) {
         throw "Unresolved LFS pointer at $name. Run git -C RuralAustralia/Content lfs pull."
     }
+}
+if ($Check) {
+    Write-Output ("Checked {0} files, {1:N2} GiB uncompressed." -f $files.Count, ($bytes / 1GB))
+    return
 }
 $destination = Join-Path $root 'Builds/MacSource'
 $null = [IO.Directory]::CreateDirectory($destination)

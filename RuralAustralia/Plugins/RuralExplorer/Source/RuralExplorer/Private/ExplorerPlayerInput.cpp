@@ -32,7 +32,7 @@ void UExplorerPlayerInput::ProcessInputStack(const TArray<UInputComponent*>& Sta
     // The sample's sprint action clears the walk toggle. Resolve both flags
     // together so a short tap or key release always returns to a walk.
     const bool bShift = IsPressed(EKeys::LeftShift) || IsPressed(EKeys::RightShift);
-    const bool bSprint = !bPaused && bShift;
+    const bool bSprint = !bPaused && (bShift || IsPressed(EKeys::Gamepad_LeftShoulder));
     void* Input = State->ContainerPtrToValuePtr<void>(Pawn);
     Sprint->SetPropertyValue_InContainer(Input, bSprint);
     Walk->SetPropertyValue_InContainer(Input, !bSprint);

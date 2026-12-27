@@ -22,14 +22,20 @@ struct FBikeTransfer
     FTransform CapsuleInFrame=FTransform::Identity;
 };
 
-// A temporary animation instance on the preset's existing body. All distances
-// are in the bike's local frame, X forward, Y right, Z up.
+// Both locomotion modes use the same post-process pose solver on the preset's
+// existing body. X forward, Y right, Z up. Cycle is in complete strokes.
+struct FStroke
+{
+    double Cycle=0,Effort=0,Immersion=0,Pitch=0,Turn=0,Blend=0;
+};
+
 UCLASS(Transient,NotBlueprintable)
 class UBikeRider final : public UAnimInstance
 {
     GENERATED_BODY()
 public:
     void Landing(FBikeTransfer& Transfer,const FTransform& MeshInCapsule);
+    void Swim(const FStroke& Stroke,const TArray<FTransform>& Walk);
     void Pose(double Crank,double Steering,double SaddleLift,double Effort,const FBikeFooting& Footing,const FBikeTransfer& Transfer);
     static FVector Grip(int32 Side,double Steering);
     static FVector Pedal(int32 Side,double Crank);

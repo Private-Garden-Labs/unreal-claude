@@ -25,10 +25,13 @@ smoke_test() {
     for mode in RuralTSR RuralNoMetalFX RuralMetalFX; do
         log="$out/$mode.log"
         mkdir -p "$out/$mode"
-        (cd "$(dirname "$bin")" && "$bin" "-$mode" -unattended -nosound -ExplorerCheck \
+        (cd "$(dirname "$bin")" && "$bin" "-$mode" -unattended -nosound -ValeCheck -ValeHour=8.33 -ValeRain=0 \
             "-UserDir=$out/$mode" "-abslog=$log" "-ExecCmds=t.MaxFPS,r.AntiAliasingMethod,r.ScreenPercentage")
-        grep -q 'First person 1' "$log" && grep -q 'Menu open, paused 1' "$log" &&
-            grep -q 'Key one reached .*paused 0, first person 0' "$log" ||
+        grep -q 'VALE_RUN PASS' "$log" && grep -q 'VALE_CHECK Animation PASS' "$log" &&
+            grep -q 'VALE_CHECK PausedCamera PASS' "$log" &&
+            grep -q 'VALE_CHECK Resume PASS' "$log" && grep -q 'VALE_CHECK PickStop PASS' "$log" &&
+            [[ "$(grep -c 'VALE_CHECK Gait PASS' "$log")" -eq 3 ]] &&
+            ! grep -Eq 'VALE_(CHECK|GROUND) .* FAIL' "$log" ||
             die "Gameplay check failed. See $log"
         grep -q 't.MaxFPS = "60' "$log" || die "Unexpected frame cap. See $log"
         grep -q 'r.AntiAliasingMethod = "4"' "$log" || die "Expected temporal super resolution. See $log"
@@ -39,7 +42,7 @@ smoke_test() {
             grep -q 'Selected TSR' "$log" || die "TSR was not selected. See $log"
             if grep -q 'MetalFX history ' "$log"; then die "Unexpected MetalFX pass. See $log"; fi
         fi
-        grep -E 'LogRuralMetalFX:|t.MaxFPS =|r.ScreenPercentage =|Gait on |Key one reached' "$log"
+        grep -E 'LogRuralMetalFX:|t.MaxFPS =|r.ScreenPercentage =|VALE_(GAIT|RUN|GROUND)' "$log"
     done
     printf 'All three checks passed. Logs and test saves are in %s\n' "$out"
 }
@@ -52,12 +55,20 @@ if [[ "$action" == --test ]]; then
 fi
 
 content="$root/RuralAustralia/Content"
-map="$content/RuralAustralia/Maps/RuralAustralia_Example_01.umap"
+map="$content/Vale/Regions/L_AsterVale.umap"
 [[ -s "$map" ]] || die "Missing game content. Install Git LFS and run git submodule update --init -- RuralAustralia/Content (see MAC.md)."
 if [[ -e "$content/.git" ]]; then
     git -C "$content" lfs version >/dev/null || die "Install Git LFS first (see MAC.md)."
-    missing="$(git -C "$content" ls-files --deleted)"
-    [[ -z "$missing" ]] || die "Tracked game files are missing. Check git -C RuralAustralia/Content status."
+    # A local migration can precede its private LFS commit. Only accept
+    # packages recorded in the verified, reversible retirement archive.
+    archive="$root/RuralAustralia/Saved/Vale/Retired"
+    missing="$(git -C "$content" -c core.quotepath=false ls-files --deleted)"
+    while IFS= read -r name; do
+        [[ -z "$name" ]] && continue
+        [[ -f "$archive/Packages.txt" && -s "$archive/Content/$name" ]] &&
+            grep -Fxq -- "$name" "$archive/Packages.txt" ||
+            die "Missing tracked content $name. Check git -C RuralAustralia/Content status."
+    done <<< "$missing"
 fi
 # A locally edited binary can also be marked '-' by lfs ls-files. Check actual pointer headers.
 while IFS= read -r -d '' asset; do
@@ -66,7 +77,9 @@ while IFS= read -r -d '' asset; do
     fi
 done < <(find "$content" -name .git -prune -o -type f -size -1025c -print0)
 for file in "$uat" "$project" "$plugin/RuralExplorer.uplugin" "$plugin/Shaders/Private/PrepareMetalFX.usf" \
-    "$plugin/Source/RuralMetalFX/Private/MetalFXScaler.mm" "$root/RuralAustralia/AgentBridge/runner.cjs"; do
+    "$plugin/Source/RuralMetalFX/Private/MetalFXScaler.mm" "$plugin/Source/RuralExplorer/Private/ValeLife.cpp" \
+    "$content/Vale/Travel/T_AsterSurvey.uasset" "$content/Vale/Materials/MI_AsterGround.uasset" \
+    "$content/Vale/Biomes/Dreams/PA_RootBank.uasset" "$content/Vale/Uplands/SM_FellSpruce.uasset"; do
     [[ -s "$file" ]] || die "Required file missing at $file. Check the extraction and UE_ROOT."
 done
 version="$engine/Build/Build.version"

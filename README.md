@@ -1,8 +1,53 @@
-# Rural Australia
+# Aster Vale
 
-This repository contains UE 5.9 source, configuration, shaders and authoring tools. The game also needs the **private Git LFS submodule** at `RuralAustralia/Content`. You need read access to `Private-Garden-Labs/unreal-claude-assets` to build. A normal public clone downloads only the source.
+Start **`Play/RuralAustralia.exe`** on Windows. Keep the whole `Play` directory together. The executable retains its original name for saved settings and Windows Firewall. The game runs offline without Unreal Editor.
 
-Install Git LFS, authenticate Git with GitHub, then run these commands from the source checkout. Start with an empty or absent Content directory. If you have an older ZIP extraction, keep it as a backup and use a fresh checkout.
+You arrive on the millrace below Bell Bridge. Follow the east bank past the mill to Seven Veils, or take the bridge to Greenbank. On the way back, look for a second tower out on the Mere. The stumps beside the jetty mark the course of a road that used to cross dry land.
+
+## Controls
+
+| Action | Keyboard and mouse |
+| --- | --- |
+| Walk, sprint, jump, crouch | WASD, hold either Shift, Space, C |
+| Look, look closer | Mouse, hold right mouse |
+| First or third person | V |
+| Cycle Twinblast, Kellan and Echo | M or N |
+| Pause or resume | Esc |
+| Open the survey, zoom, pan | Tab, wheel, drag |
+| Hide or show the small map | H |
+| Speak, accept a sack, deliver it, inspect a marker or ride a bicycle | E |
+| Ask a resident about work, supplies, past visits or the ford | T, then 1–4 or click |
+| Pedal, steer, brake, ring the bell, dismount | W, A/D, Space, Q, E |
+| Swim, swim faster, dive, rise | WASD, Shift, C, Space |
+| DLSS Balanced, Quality and DLAA on supported Windows systems | F6, F7, F8 |
+| Cycle controller feedback strength | F9 |
+
+Press **Esc → Settings** for display, graphics, audio, camera, character, map size and controls. The inset follows your position with north at the top. On a controller, use X to interact, Y to switch views, Menu to pause and View to open the survey.
+
+| Key | Place | Look for |
+| --- | --- | --- |
+| 1 | Millrace | The bell tower, high bridge and waterfall |
+| 2 | Seven Veils | The plunge pool beneath the upper beck |
+| 3 | Greenbank | Iona, the grain fields and the approach to the low ford |
+| 4 | Weirfold | Tom at the mill and the stock tally near the market |
+| 5 | Greywood | The climbing path through the shelter belt |
+| 6 | The Mere | A submerged crossing and the island tower |
+| 7 | Snipe Fen | Mallards, reeds and damselflies |
+| 8 | Bell Crag | A view down into the valley |
+
+All eight stops belong to one continuous landscape. The numbered shortcuts and map pins are optional.
+
+## An afternoon in Weirfold
+
+A new world opens at 08:20 on a spring morning. Visit Iona near the fields at Greenbank. Greet her twice within 90 seconds to carry grain. Visit the mill and greet Tom to deliver it. Ask Nell what the river is doing. The first afternoon storm raises the river and interrupts the low crossing. Watch the barrier, waterwheel, stores and Bell Bridge. Residents can fund and install lights there even if you leave them to it.
+
+The simulation follows the saved clock and accounts for time away when you return. The local world lives in `Play/RuralAustralia/Saved/SaveGames`. Keep that directory with its backup files. Default play needs no external model or account. The [resident and server guide](RuralAustralia/Tools/Vale/Life/README.md) explains the optional local authority and how to opt into hosted conversations. It also describes the limits on what a reply can change.
+
+## Building the game
+
+The public checkout contains source and configuration. The private Git LFS submodule at `RuralAustralia/Content` holds Unreal packages, including the sample dependencies. Use a matching pair of source and asset revisions. Keep the engine, licensed samples, vendor plugins, credentials, player data and packaged games outside public history.
+
+On a **fresh checkout** with Git LFS installed and private access configured, run
 
 ```sh
 git lfs install
@@ -11,33 +56,12 @@ git -C RuralAustralia/Content lfs pull
 git -C RuralAustralia/Content lfs fsck
 ```
 
-After pulling source changes, run the submodule update again to select the matching assets. Close Unreal first and preserve any local asset edits. To publish asset changes, create a branch in the submodule, commit there, and push to the private remote first. Once the asset commit is available, commit the updated submodule pointer in the source repository. Never copy raw assets or LFS pointer files into the public source history.
+Preserve local asset edits before changing submodule revisions. Push private asset commits first. Only then update the public submodule pointer.
 
-For Apple Silicon, follow [the Mac setup and verification guide](MAC.md). For an offline transfer, `.\Export-Mac.ps1 -ContentOnly` creates a private archive from hydrated local assets.
+* [Build and test instructions](AGENTS.md) cover UE 5.9, the local DLSS plugins, preview testing and publication.
+* [Apple Silicon](MAC.md) covers the separate platform build and transfer workflow.
+* [World building](VALE.md) explains the hydrology, terrain, biome and assembly pipeline.
+* [Library](CATALOG.md) explains the searchable local catalogue, ownership and reuse.
+* [Development history](PROGRESS.md) tracks tests, limitations and the next work.
 
-Windows builds also require the local NVIDIA DLSS and StreamlineNGXCommon plugins for UE 5.9 and the SDK described in AGENTS.md. On a machine with the packaged game, start `Play/RuralAustralia.exe` and keep the Play directory together. The game runs without Unreal Editor. The local project registry sits beside Play.
-
-## Working in the district
-
-- Open the pause menu with Esc or the controller Menu button. Pick a **Project** or press P / Y to cycle. Use M / View to expand the map. Keys 1, 2 and 3 travel to Agents Headquarters, US Region and EU Region.
-- Inside headquarters, E / X opens recruitment. Choose Claude Code, Codex or OpenCode with 1–3, the mouse or the D-pad and A. R / Y visits the ten-bay control center. Additional floors appear as needed.
-- Aim at a person or their glass and press left click / LT to focus. Scroll with the wheel or D-pad. Press F / A while focused to message the NPC. You can also use F on a roster row. Type a task or use LB and RB for suggested read-only requests. Enter / A sends. Esc / B backs out.
-- Each project has a separate roster. An NPC keeps its provider session across tasks, floors and project switches during this game. The second glass displays reported tools and file activity. The HUD announces completed or failed turns. Open a busy NPC's prompt to stop a turn. Closing the game or dismissing an NPC stops its running process. This does not undo file edits.
-- In a service house, E / X shows or hides its local diagnostic NPC. Approach it and press F / A to message its Codex session. The region and service name are included as simulated context. The same session is accessible at headquarters. Houses and couriers simulate requests and do not read cloud telemetry.
-- E / X near a bike mounts or dismounts. WASD or the left stick rides and steers, Space or LT brakes, RT accelerates, V / Y switches view and mouse / right stick looks around.
-
-## Projects and CLI access
-
-`AgentProjects.json` contains the project list. To make private changes copy it to `AgentProjects.local.json` and edit the copy. Restart the game to reload. Folders can be absolute or relative to the list. Missing directories are skipped. To recreate the sample project on a new checkout run `./New-SignalBoard.ps1` from PowerShell. Signal Board has its own Git history under `Projects/SignalBoard`.
-
-Each entry sets a name and a folder. The eight optional service names label the existing load balancer, web server, API, queue, worker, cache, object store and database in that order. Both regions use those names. The network layout and meshes are shared. The map, headquarters, control center and glass screens follow the active project. Project choice is saved locally.
-
-Sending a task runs a real CLI on this computer under your Windows account. The selected folder is its working directory. **Use trusted projects only.** CLI tools can send project content to a remote provider, incur charges or change files according to their permissions. Selecting a project or spawning a character does not send anything. Agents in one project work on the same files, so avoid simultaneous edits to the same file.
-
-The game uses Node.js in Program Files, the existing Claude Code install, the npm Codex CLI, and `@opencode/cli` v2. Sign in using the provider CLIs. No keys go in the project registry. Claude uses read and edit tools, Codex uses built-in automatic approval review with the workspace-write sandbox, and OpenCode uses its configured permissions. Optional `openCodeModel` chooses the model for that project. Signal Board specifies a free hosted model. Other projects use the CLI default unless overridden. The adapter runs per turn over a local pipe with no network listener. The providers may retain their sessions independently of the game.
-
-## Building
-
-Launch the latest test build from `Builds/Preview/RuralAustralia.exe` and the published game from `Play/RuralAustralia.exe`. Windows Firewall remembers each executable by its full path. Unreal's Development build listens for trace commands, and standalone play needs no incoming connections. If Windows asks on a new checkout, decline access. Running archived copies directly can prompt again.
-
-Follow the staging and publication steps in AGENTS.md. Keep the registry at the checkout root when testing a staged build. To see the original scripted glass demonstration, launch with `-OfficePreview`. Normal gameplay uses the real CLI panels. The development-only `-LiveAgentCheck` requires Signal Board as the first active project and a temporary `.git/allow-live-check` marker there. It sends real requests and writes three sample modules. Use only a disposable copy and remove the marker after verification.
+The older Wattle Creek project panels, CLI tasks and delivery demo remain archived in [Tools/Legacy](RuralAustralia/Tools/Legacy/WattleCreek/README.md). Their saves remain separate. The valley uses its own residents and storage.

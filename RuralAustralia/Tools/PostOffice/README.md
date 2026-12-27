@@ -1,10 +1,12 @@
-# Agent Workspace
+# Wattle Creek
 
-Launch `Play/RuralAustralia.exe` from the workspace. The game starts on the road facing Agents Headquarters. Only the shared district ships in the game. **M** opens the map. **Esc** opens the map and settings. Click a numbered label, a travel button or a building to fast travel. The arrow shows the direction of your view. Distances are straight lines to arrival points in metres. Zoom with the wheel, drag to pan, or use + and −. Press **N** to cycle characters and **V** to change camera.
+Launch `Play/RuralAustralia.exe` from the workspace. The game starts on the road facing the Exchange. Only the shared district ships in the game. **M** opens the map and the current story clue. **Esc** opens the map and settings. Click a numbered label, a travel button or a building to fast travel. The arrow shows the direction of your view. Distances are straight lines to arrival points in metres. Zoom with the wheel, drag to pan, or use + and −. Press **N** to cycle characters and **V** to change camera.
 
-## Agents Headquarters
+**4–8** follow the water from Mt Tallow to Glasshouse Bay. Use **H** or D-pad right in play to toggle the mini map. The [catchment guide](Catchment.md) covers the terrain, shader, sound and map authoring steps, plus the packaged checks.
 
-Press **1** for the ground floor. Inside Agents Headquarters, press **E** or the left controller face button to open the roster. Click **Claude Code** or press **1** for Twinblast, or choose **Codex** with **2** for Echo. Every selection creates a separate session and takes you to its station. The main room starts with the existing Codex demo.
+## The Exchange
+
+Press **1** for the ground floor. Inside the Exchange, press **E** or the left controller face button to open the roster. Click **Claude Code** or press **1** for Twinblast, or choose **Codex** with **2** for Echo. Every hire creates a separate session and takes you to its station. A new project's first desk belongs to Ada, a Codex developer.
 
 Choose **Visit** to reach a specific agent. **Dismiss** requires confirmation and only ends that session. Use the mouse wheel, page buttons or Page Up and Page Down to browse. On a controller use the D-pad to select, the bottom face button to confirm, the right face button to cancel and the shoulder buttons for other pages.
 
@@ -12,7 +14,7 @@ Choose **Control center** in the roster with **R** or the top gamepad button. Th
 
 Aim the centre of your view at the glass and **left-click once** to lock the camera. Scroll up to read older transcript lines or down to read more of the browser. The browser stays open while locked. Click again or press **Esc** to release. On a controller use the left trigger and D-pad up or down.
 
-The sessions, sub-agent progress, browser preview and server activity are local simulations. There is no live provider, network connection or external browser process. The first hand gesture leads into a preview 15 seconds after approach. A preview lasts 15 seconds. Subsequent previews begin after a minute of transcript work.
+Sending a task uses a real provider CLI and can change files. See the [project guide](../../../README.md) for permissions and persistence. The scripted glass presentation is available with `-OfficePreview`. It keeps its roster separate from saved game data.
 
 ## Bikes
 
@@ -22,11 +24,11 @@ On a controller, ride with the left stick or use **RT** for power and **LT** to 
 
 `district_bike.py` bakes the moving parts. `DistrictBikes.cpp` handles Enhanced Input, contact with the ground, steering, the drivetrain and both cameras. `BikeRider.cpp` keeps the avatar's normal animation running beneath the riding pose. The free leg uses the avatar's own thigh and shin lengths. Its knee and shoe turn with the hip as the heel passes over the saddle. Press **E** or **X** on the approach to cancel. A request to dismount while rolling applies the brakes first.
 
-## US Region and EU Region
+## Redgum Yard and Bell Street
 
-Press **1** for Agents Headquarters, **2** for US Region or **3** for EU Region. Travel within the level preserves the simulation.
+Press **1** for Wattle Creek Exchange, **2** for Redgum Yard or **3** for Bell Street. Travel within the level preserves the simulation. The original US and EU identifiers remain in asset paths and service routing.
 
-Use the tabs on either map to inspect a region without travelling. **Tab** cycles views, **Left / Right** selects a destination and **Enter** travels. On a controller use the top face button, D-pad left or right and bottom face button. Each region has four tiers. Look for overhead signs on the street and matching numbered tiers on the map. Hover over a service to show the direction of its requests.
+The railway truss and twin rails mark Redgum Yard. Bell Street has sandstone balconies, a bell tower and a circular seat under a gum tree. The following table describes the simulated services attached to the buildings.
 
 | Tier | Services | Request path |
 | --- | --- | --- |
@@ -35,7 +37,7 @@ Use the tabs on either map to inspect a region without travelling. **Tab** cycle
 | 3 · Background jobs | Queue, worker | The queue dispatches work. The worker writes objects and database records. |
 | 4 · Data | Cache, object store, database | Responds to connected application and worker requests. |
 
-The signs and map use the selected project's service names. The architecture follows the corresponding role in `RegionServices.h`.
+Shop names come from `WattleCreek.h`. The architecture follows the corresponding role in `RegionServices.h`.
 
 | Service | Landmark | What to look for |
 | --- | --- | --- |
@@ -50,7 +52,7 @@ The signs and map use the selected project's service names. The architecture fol
 
 Selecting a building places you in the street facing its entrance. Open the map near the buildings for the local view or choose **Overview** to see the entire map.
 
-Each courier carries a simulated request between two services and returns with the reply. The board in each building counts arrivals and departures. Walk inside and press **E** to call or dismiss a diagnostic agent. Couriers cannot be selected. Counters and diagnostics reset when the map reloads.
+The routes are initial assignments. A courier's next trip can take them to another shop. The simulation runs locally and is separate from requests to a coding provider.
 
 `town_mesh.py` contains the common geometry and material helpers. `villages.py` builds the houses, streets, lighting, landscape dressing and markers. `VillageDemo.cpp` uses each marker for signs, paths, diagnostics and the map. The two walks are separate retargeted copies of the relaxed walk from the Game Animation Sample. `village_walk.py` checks the join between the last and first poses and estimates speed from the planted feet. The runtime plays each walk continuously at the ratio of route speed to measured foot speed. Keep the sample retargeters unchanged.
 
@@ -75,9 +77,11 @@ For static mesh capsule sweeps in this editor build, replace `-nullrhi -NoShader
 
 For village authoring use the additional Poly Haven sets [Cobblestone Square](https://polyhaven.com/a/cobblestone_square), [Clay Roof Tiles](https://polyhaven.com/a/clay_roof_tiles) and [White Rough Plaster](https://polyhaven.com/a/white_rough_plaster). Use `-VillageMaterials` with `finish_materials.py` to import just these. Run `village_walk.py` to create the walk clips. After rebuilding the base map, run `villages.py` and then `verify_villages.py` with rendering enabled in a fresh process. Back up the level and its generated meshes before rebuilding.
 
-### Rebuilding only the service buildings
+### Rebuilding the streets without changing maps
 
-Back up `Content/PostOffice/SM_US_*.uasset` and `SM_EU_*.uasset`. Run `villages.py` with `-ServicesOnly` to update the 19 existing mesh sections shared by the district and workshop without editing either level. `service_houses.py` contains the role-specific furnishings, shopfronts and library architecture. Local X runs along the frontage and +Y points into the room. Keep the centre aisle, the diagnostic agent at 436 cm depth and the rear status board clear.
+Back up the 29 existing mesh sections in `Content/PostOffice` with prefixes `SM_US_`, `SM_EU_`, `SM_RoutingUS_` and `SM_RoutingEU_`. In separate commandlets, run `agent_workspaces.py` with `-RoutingOnly` for the two gatehouses and `villages.py` with `-ServicesOnly` for the streets and buildings. Both maps reference the same sections.
+
+`high_street.py` builds the new facades, street furniture, shade sails and flood memorial. Its planter centres must match `StreetTrees.h`, which places the bushland's own wind-animated trees at runtime. `service_houses.py` contains the role-specific furnishings, shopfronts and library architecture. Local X runs along the frontage and +Y points into the room. Keep the centre aisle, the resident at 436 cm depth and the rear board clear.
 
 Reopen with `verify_district.py` and rendering enabled. The script checks clearance for the player and diagnostic agents in the main street buildings. In a packaged development build run `-VillageCheck -ServiceTour -UseFixedTimeStep -fps=30 -benchmark` for 19 views per region and clearance checks for all 16 agents including the runtime gate cabins. Add `-ServiceFilm` and set `-fps=24` to capture a 14-shot fly-through. Use `-VillageCheck` on its own for the walk-in check.
 
@@ -88,6 +92,8 @@ Back up the first map, built data, `SM_District_*` meshes and atlas textures bef
 To refresh map tiles run `atlas_survey.py` with rendering enabled, `node RuralAustralia/Tools/PostOffice/atlas.mjs` from the workspace root, then `atlas_import.py`. These steps use the project's Saved/PostOffice directory for intermediate survey data. The game uses only cooked assets.
 
 ## Packaged regression walk
+
+Use a fresh `-UserDir` for `-TownCheck`, then repeat with `-TownCheck -RecallCheck` and the same user directory. The first run introduces a courier, opens and cancels a real prompt, tests route parsing and completes all six handoffs. The second checks the roster and story after restart. Run `-ExchangeCheck` separately to verify a worker turning to a visitor, locking focus and looking away again. These checks do not submit provider prompts.
 
 Run `-BikeCheck -UseFixedTimeStep -fps=30 -benchmark` and repeat at 60 fps to check the free knee and heel during both directions of travel across the seat. Add `-BikeEyes` to view the transfer in first person or `-BikeFilm` to record the full mount and dismount at the US entrance.
 

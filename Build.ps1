@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9]{8}-[0-9]{6}-[0-9]{3}$')][string]$Publish,
-    [switch]$Check
+    [switch]$Check,
+    [switch]$EditorOnly
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -14,7 +15,8 @@ $ue = Join-Path $env:USERPROFILE "Epic Games\UE_$version"
 $tool = Join-Path $ue 'Engine\Build\BatchFiles\RunUAT.bat'
 $null = Get-Item -LiteralPath $tool
 $id = if ($Publish) { $Publish } else { Get-Date -Format 'yyyyMMdd-HHmmss-fff' }
-$archive = Join-Path $root "Builds\$id"
+$archive = if ($EditorOnly) { Join-Path $source "Saved\Vale\Editor\$id" } else { Join-Path $root "Builds\$id" }
+if ($EditorOnly -and $Publish) { throw 'Editor builds cannot be published.' }
 $stage = Join-Path $archive 'Windows'
 $preview = Join-Path $root 'Builds\Preview'
 $previewId = Join-Path $preview 'BuildId.txt'
@@ -152,7 +154,11 @@ try {
         $sdkKey.SetValue('KitsInstallationFolder', $sdk, [Microsoft.Win32.RegistryValueKind]::String)
         $addedValue = $true
     }
-    & $tool BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -package -prereqs -archive "-archivedirectory=$archive" '-ubtargs=-NoUBA' -nodebuginfo -unattended -utf8output *> $log
+    if ($EditorOnly) {
+        & "$ue\Engine\Build\BatchFiles\Build.bat" UnrealEditor Win64 Development "-Project=$project" -NoUBA -NoHotReloadFromIDE -WaitMutex *> $log
+    } else {
+        & $tool BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -package -prereqs -archive "-archivedirectory=$archive" '-ubtargs=-NoUBA' -nodebuginfo -unattended -utf8output *> $log
+    }
     $buildExit = $LASTEXITCODE
     Get-Content -LiteralPath $log -Tail 45
 } finally {
@@ -173,7 +179,8 @@ try {
     }
 }
 
-if ($buildExit -ne 0) { throw "RunUAT failed with code $buildExit. See $log" }
+if ($buildExit -ne 0) { throw "Build failed with code $buildExit. See $log" }
+if ($EditorOnly) { return }
 Test-Package
 Copy-PlayerData
 $lock = Open-PreviewLock

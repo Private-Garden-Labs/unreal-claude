@@ -1,4 +1,8 @@
 #include "DistrictBikes.h"
+#include "ValeWorld.h"
+#include "TownSound.h"
+#include "Engine/TargetPoint.h"
+#include "EngineUtils.h"
 #include "BikeRider.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -17,7 +21,6 @@
 DEFINE_LOG_CATEGORY_STATIC(LogTrail,Log,All);
 namespace Trail
 {
-    const FVector Docks[]={{-390,225,400},{2540,-11510,120},{-4940,10230,117}};
     constexpr double Radius=36.5;
     constexpr double RearX=-59.;
     constexpr double FrontX=63.; // Match the fork dropouts in district_bike.py.
@@ -69,7 +72,7 @@ void ADistrictBikes::BeginPlay()
         Mesh->SetRelativeLocationAndRotation(Offset,FRotator(0,180,0));
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCullDistance(7900);
-        auto* Asset=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/PostOffice/SM_Trail%s.SM_Trail%s"),Name,Name));
+        auto* Asset=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Vale/Travel/SM_Trail%s.SM_Trail%s"),Name,Name));
         if(!Asset)UE_LOG(LogTrail,Error,TEXT("Missing bike part %s"),Name);
         Mesh->SetStaticMesh(Asset);
         Mesh->RegisterComponent();
@@ -78,11 +81,31 @@ void ADistrictBikes::BeginPlay()
     for(int32 I=0;I<3;++I)
     {
         auto& Bike=Bikes[I];
-        FRotator Facing(0,I==2?-90:90,0);
-        FVector Dock=Trail::Docks[I];
-        FitWheels(Dock,Facing.Vector(),Facing.Pitch,TraceParams());
+        const FName Tag(*FString::Printf(TEXT("Vale.Bike.%d"),I+1));
+        ATargetPoint* Marker=nullptr;
+        for(TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
+            if(It->ActorHasTag(Tag)){ Marker=*It; break; }
+        if(!Marker)continue;
+        FRotator Facing(0,Marker->GetActorRotation().Yaw,0);
+        FVector Dock=Marker->GetActorLocation();
+        if(!FitWheels(Dock,Facing.Vector(),Facing.Pitch,TraceParams()))
+        {
+            UE_LOG(LogTrail, Warning, TEXT("Unsafe bike dock %d at %s"), I+1,*Dock.ToString());
+            continue;
+        }
         Bike.Dock=FTransform(Facing,Dock);
-        Bike.Frame=Pivot(GetRootComponent(),Trail::Docks[I]);
+        // Docks can be moved without renumbering the survey. Use the closest
+        // arrival to recover a bike left on the far side of the valley.
+        double Nearest=TNumericLimits<double>::Max();
+        for(int32 Stop=1;Stop<=8;++Stop)
+        {
+            FTransform Pose;
+            FString Name;
+            if(!AValeWorld::StopPose(GetWorld(),Stop,Pose,Name))continue;
+            const double Distance=FVector::DistSquared(Pose.GetLocation(),Dock);
+            if(Distance<Nearest){Nearest=Distance;Bike.HomeStop=Stop;}
+        }
+        Bike.Frame=Pivot(GetRootComponent(),Dock);
         Bike.Frame->SetWorldTransform(Bike.Dock);
         Bike.Fork=Pivot(Bike.Frame.Get(),UBikeRider::Pivot());
         Bike.Saddle=Pivot(Bike.Frame.Get(),FVector::ZeroVector);
@@ -118,6 +141,7 @@ int32 ADistrictBikes::Nearby(const APawn* Player) const
     if(Player)
         for(int32 I=0;I<3;++I)
         {
+            if(!Bikes[I].Frame.IsValid())continue;
             const FVector Delta=Player->GetActorLocation()-Bikes[I].Frame->GetComponentLocation();
             if(Delta.Size2D()<Best && FMath::Abs(Delta.Z)<200){Best=Delta.Size2D();Result=I;}
         }
@@ -132,9 +156,12 @@ FText ADistrictBikes::Hint(const APawn* Player) const
     if(Stage==EStage::Approach)return FText::FromString(TEXT("E   /   X     Cancel"));
     if(Stage==EStage::Braking)return FText::FromString(TEXT("Stopping to dismount"));
     if(Stage!=EStage::Riding)return FText::GetEmpty();
-    return FText::FromString(FString::Printf(TEXT("%d km/h     /     %s"),FMath::RoundToInt32(FMath::Abs(Speed)*.036),
-        bController?TEXT("Left stick   Ride     /     LT   Brake     /     Y   View     /     X   Dismount"):
-        TEXT("WASD   Ride     /     Space   Brake     /     V   View     /     E   Dismount")));
+    const int32 Kmh=FMath::RoundToInt32(FMath::Abs(Speed)*.036);
+    if(GetWorld()->GetTimeSeconds()>=RideHelpUntil)
+        return Kmh>0 ? FText::FromString(FString::Printf(TEXT("%d km/h"),Kmh)) : FText::GetEmpty();
+    return FText::FromString(FString::Printf(TEXT("%d km/h    ·    %s"),Kmh,
+        bController?TEXT("RT  Pedal    LT  Brake    RB  Bell    Y  View    X  Dismount"):
+        TEXT("WASD  Ride    Space  Brake    Q  Bell    V  View    E  Dismount")));
 }
 
 bool ADistrictBikes::Input(FKey K,APlayerController* PC,USkeletalMeshComponent* Visual)
@@ -143,6 +170,11 @@ bool ADistrictBikes::Input(FKey K,APlayerController* PC,USkeletalMeshComponent* 
     if(Riding())
     {
         bController=K.IsGamepadKey();
+        if((K==EKeys::Q || K==EKeys::Gamepad_RightShoulder) && Stage==EStage::Riding)
+        {
+            TownSound::Play(this,Position+FVector(0,0,100),TownSound::ECue::Bicycle);
+            return true;
+        }
         if(Use)
         {
             if(Stage==EStage::Approach)Stop();
@@ -190,6 +222,7 @@ void ADistrictBikes::Mount(int32 Index,APlayerController* PC,USkeletalMeshCompon
     Stage=EStage::Approach;
     ApproachTime=Settled=0;
     Speed=Steering=Lean=Effort=ReverseWait=0;
+    BrakePressure=0;
     OrbitDelay=OrbitYaw=OrbitPitch=0;
     Character->UnCrouch();
     PC->FlushPressedKeys();
@@ -318,6 +351,7 @@ void ADistrictBikes::MoveAcross(float Dt)
     if(Boarding && Transfer.Time>=1.)
     {
         Stage=EStage::Riding;
+        RideHelpUntil=GetWorld()->GetTimeSeconds()+7.5;
         UE_LOG(LogTrail,Display,TEXT("Mounted bike %d with %s on side %d"),MountIndex+1,*Body->GetName(),SupportSide);
     }
     else if(!Boarding && Transfer.Time<=0.)Stop();
@@ -382,8 +416,10 @@ bool ADistrictBikes::Advance(double Step)
     return true;
 }
 
-void ADistrictBikes::Simulate(float Dt,float Drive,float Turn,bool Brake)
+void ADistrictBikes::Simulate(float Dt,float Drive,float Turn,float Lever)
 {
+    BrakePressure=Lever;
+    const bool Brake=Lever>0;
     const double Fast=FMath::Clamp(FMath::Abs(Speed)/1100.,0.,1.);
     const double Limit=FMath::Lerp(34.,5.5,FMath::Sqrt(Fast));
     Steering=FMath::FInterpTo(Steering,Turn*Limit,Dt,9.);
@@ -391,7 +427,9 @@ void ADistrictBikes::Simulate(float Dt,float Drive,float Turn,bool Brake)
     else if(Speed<=1.)ReverseWait+=Dt;
     const double Target=Brake?0.:Drive<0?(ReverseWait>.38?Drive*180.:0.):Drive*1100.;
     const bool Slowing=Speed*Drive<0 || Brake;
-    const double Accel=Slowing?640.:FMath::Abs(Drive)<.01?85.:Speed<0?215.:FMath::Clamp(354.-Slope*8,130.,465.);
+    // Take up the cable gently before the pads bite. Full travel (or
+    // keyboard) preserves the old stopping distance and dismount timing.
+    const double Accel=Brake?85.+555.*Lever:Slowing?640.:FMath::Abs(Drive)<.01?85.:Speed<0?215.:FMath::Clamp(354.-Slope*8,130.,465.);
     Speed=FMath::FInterpConstantTo(Speed,Target,Dt,Accel);
     const double Step=Speed*Dt;
     if(FMath::Abs(Step)>.001 && !Advance(Step))Speed=0;
@@ -521,7 +559,7 @@ void ADistrictBikes::Tick(float Seconds)
     if(StickX || StickY || Right || Up || Gas || Value(Trail::Lever)>.12)bController=true;
     const float Drive=FMath::Clamp(Value(Trail::Pedal)-Value(Trail::Back)+StickY+Gas,-1.,1.);
     const float Turn=FMath::Clamp(Value(Trail::Right)-Value(Trail::Left)+StickX,-1.,1.);
-    const bool Brake=Value(Trail::Brake)>.1 || Value(Trail::Lever)>.12;
+    const float Lever=Value(Trail::Brake)>.1?1.f:FMath::Clamp((Value(Trail::Lever)-.1f)/.9f,0.f,1.f);
     float MX=0,MY=0;
     Controller->GetInputMouseDelta(MX,MY);
     if(MX || MY || Right || Up)
@@ -537,7 +575,7 @@ void ADistrictBikes::Tick(float Seconds)
     }
     const bool Leaving=Stage==EStage::Braking;
     const int32 Count=FMath::Max(1,FMath::CeilToInt32(Dt*90));
-    for(int32 I=0;I<Count;++I)Simulate(Dt/Count,Leaving?0:Drive,Leaving?0:Turn,Leaving || Brake);
+    for(int32 I=0;I<Count;++I)Simulate(Dt/Count,Leaving?0:Drive,Leaving?0:Turn,Leaving?1.f:Lever);
     // Hold the view on the boarding side while stationary. Once moving,
     // ease into the chase view independently of any manual camera orbit.
     if(FMath::Abs(Speed)>1. || FMath::Abs(MountView)<1.)
@@ -645,9 +683,8 @@ void ADistrictBikes::Travel(int32 StopNumber)
 {
     Stop();
     // Return a displaced bike when fast travelling back to its home stop.
-    if(StopNumber>=1 && StopNumber<=3)
+    for(auto& Bike:Bikes)
     {
-        auto& Bike=Bikes[StopNumber-1];
-        Bike.Frame->SetWorldTransform(Bike.Dock);
+        if(Bike.HomeStop==StopNumber && Bike.Frame.IsValid())Bike.Frame->SetWorldTransform(Bike.Dock);
     }
 }

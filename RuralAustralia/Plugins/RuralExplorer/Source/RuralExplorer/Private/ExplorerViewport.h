@@ -19,6 +19,8 @@ class UExplorerViewport : public UGameViewportClient
     GENERATED_BODY()
 public:
     virtual void Tick(float DeltaSeconds) override;
+    virtual void LostFocus(FViewport* InViewport) override;
+    virtual void DetachViewportClient() override;
     virtual bool InputAxis(const FInputKeyEventArgs& Args) override;
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;
     UFUNCTION(Exec) void ExplorerMenu();
@@ -27,6 +29,8 @@ public:
     UFUNCTION(Exec) void ExplorerResolution(int32 Width, int32 Height);
     UFUNCTION(Exec) void ExplorerDisplay(int32 ModeIndex);
     UFUNCTION(Exec) void ExplorerMap(int32 Number);
+    static int32 TravelKey(FKey Key);
+    bool ShowMiniMap() const { return bMiniMap && !PausePanel && AtlasTexture!=nullptr; }
 
     UFUNCTION(Exec) void ExplorerCharacter(int32 Index);
     UFUNCTION(Exec) void ExplorerLimit(int32 Frames);
@@ -47,35 +51,42 @@ public:
     void QuitGame();
     bool ReadingView(FMinimalViewInfo& View) const;
     FText StationHint() const;
+    bool OpenConversation();
+    void CloseConversation();
+    bool Conversing() const { return Conversation.IsValid(); }
+#if !UE_BUILD_SHIPPING
+    bool CheckConversation();
+#endif
     void QuickMap();
-    void OpenAgents();
-    void ControlRoom();
-    void SpawnSession(int32 Provider);
-    void PromptSession(int32 Id);
-    void SelectProject(int32 Index);
-    void CycleProject();
-    void VisitSession(int32 Id);
-    void DismissSession(int32 Id);
-    class AAgentHeadquarters* Office() const;
+    bool MiniMapEnabled() const { return bMiniMap; }
+    void SetMiniMap(bool bEnabled);
+    float MiniMapScale() const { return InsetScale; }
+    void SetMiniMapScale(float Scale);
+    float MasterVolume() const { return Volume; }
+    void SetMasterVolume(float InVolume);
     bool MapExpanded() const { return bMapExpanded; }
     UTexture2D* Atlas() const { return AtlasTexture; }
 private:
 #if !UE_BUILD_SHIPPING
-    void CheckExplorerInput(float DeltaSeconds, APlayerController* PC);
-    void CheckLiveAgents(APlayerController* PC);
-    void CheckVillages(float DeltaSeconds,APlayerController* PC);
+    void CheckVale(float DeltaSeconds,APlayerController* PC);
+    TOptional<FTransform> SurveyCamera;
+    float SurveyFOV=77.f;
 #endif
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> AtlasTexture;
     bool bMapExpanded = false;
-    void OpenMenu(bool bMap,bool bAgents=false,int32 PromptId=0);
+    bool bMiniMap=true;
+    float InsetScale=1.f;
+    float Volume=1.f;
+    TSharedPtr<class FExplorerFeedback> Feedback;
+    bool bObserve=false;
+    float Observe=0;
+    TWeakObjectPtr<class AValeWorld> Valley;
+    void ReleaseControls();
+    void OpenMenu(bool bMap);
     TWeakObjectPtr<UWorld> DemoWorld;
-    TWeakObjectPtr<class AAgentHeadquarters> Headquarters;
     TWeakObjectPtr<class ADistrictBikes> Bikes;
-    TWeakObjectPtr<class APostOfficeDemo> Reading;
-    TWeakObjectPtr<AActor> ReadingAvatar;
-    void EndReading();
-    bool BeginReading();
+    TWeakObjectPtr<class ADistrictSwim> Swimming;
     TArray<FIntPoint> DisplayModes;
     FIntPoint DesktopSize = FIntPoint::ZeroValue;
     FIntPoint PreferredSize = FIntPoint::ZeroValue;
@@ -86,6 +97,7 @@ private:
     void UpdateAvatar(APlayerController* PC);
     void SetCameraVisibility(APlayerController* PC);
     TSharedPtr<SWidget> PausePanel;
+    TSharedPtr<SWidget> Conversation;
     TSharedPtr<SWidget> FPSWidget;
     FText LatestFPS;
     double SampleStart = 0;

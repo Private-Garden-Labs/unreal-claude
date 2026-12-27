@@ -1,0 +1,915 @@
+[
+  {
+    "title": "A walk through Aster Vale",
+    "packaged": true,
+    "entries": [
+      {
+        "id": "millrace-arrival",
+        "title": "The walk to the mill",
+        "description": "Listen for the stream to your left. The high bell tells the valley when the ford is unsafe.",
+        "images": [
+          "OrielTour/01"
+        ],
+        "labels": [
+          "Win64 · stop 1"
+        ],
+        "audio": "ReedListen/Ear_01"
+      },
+      {
+        "id": "seven-veils",
+        "title": "Spray at Seven Veils",
+        "description": "Follow the right bank past the wheel. The surface quickens just above the lower steps.",
+        "images": [
+          "OrielTour/02"
+        ],
+        "labels": [
+          "Win64 · stop 2"
+        ],
+        "audio": "ReedListen/Ear_02"
+      },
+      {
+        "id": "greenbank",
+        "title": "The farmer’s lane",
+        "description": "The dry ground at Greenbank carries the first crops, a footpath into Greywood and Iona’s route to market.",
+        "images": [
+          "OrielTour/03"
+        ],
+        "labels": [
+          "Win64 · stop 3"
+        ],
+        "audio": "ReedListen/Ear_03"
+      },
+      {
+        "id": "weirfold",
+        "title": "Bell Bridge",
+        "description": "The stone span stays open at high water. Across the river, the houses face the sun and the covered exchange.",
+        "images": [
+          "OrielTour/04"
+        ],
+        "labels": [
+          "Win64 · stop 4"
+        ],
+        "audio": "ReedListen/Ear_04"
+      },
+      {
+        "id": "greywood",
+        "title": "Under the canopy",
+        "description": "Follow the worn bank into the woods. Narrow branches catch the sun above the steepest turn.",
+        "images": [
+          "OrielTour/05"
+        ],
+        "labels": [
+          "Win64 · stop 5"
+        ],
+        "audio": "ReedListen/Ear_05"
+      },
+      {
+        "id": "mere",
+        "title": "A bell above the Mere",
+        "description": "The tower beyond the landing marks a drowned road. Swim towards it to see the remains of the orchard.",
+        "images": [
+          "OrielTour/06"
+        ],
+        "labels": [
+          "Win64 · stop 6"
+        ],
+        "audio": "ReedListen/Ear_06"
+      },
+      {
+        "id": "snipe",
+        "title": "A bend in Snipe Fen",
+        "description": "A sheltered backwater fills the old channel. Listen at the edge for the wetland chorus.",
+        "images": [
+          "OrielTour/07"
+        ],
+        "labels": [
+          "Win64 · stop 7"
+        ],
+        "audio": "ReedListen/Ear_07"
+      },
+      {
+        "id": "crag",
+        "title": "The climb to Bell Crag",
+        "description": "From the stone marker, trace the catchment from the pass to the Mere. The ground falls away behind the foreground ledge.",
+        "images": [
+          "OrielTour/08"
+        ],
+        "labels": [
+          "Win64 · stop 8"
+        ],
+        "audio": "ReedListen/Ear_08"
+      }
+    ]
+  },
+  {
+    "title": "The old road",
+    "packaged": true,
+    "entries": [
+      {
+        "id": "packway",
+        "title": "Through the drowned arch",
+        "description": "The gable lines up with the gap under the old bridge. Its missing roof lets the sunlight in.",
+        "images": [
+          "ReedBed/Deep_01"
+        ],
+        "labels": [
+          "Underwater"
+        ]
+      },
+      {
+        "id": "roller",
+        "title": "The fruit mill",
+        "description": "A broken stone trough stands inside the old presshouse. The roller would have crushed the pears before pressing.",
+        "images": [
+          "ReedBed/Deep_04"
+        ],
+        "labels": [
+          "Underwater"
+        ]
+      },
+      {
+        "id": "twins",
+        "title": "The last turn of the screw",
+        "description": "Look for the remains of both wooden threads in the corner opposite the circular mill.",
+        "images": [
+          "ReedBed/Deep_05"
+        ],
+        "labels": [
+          "Underwater"
+        ]
+      },
+      {
+        "id": "flooded",
+        "title": "A different light",
+        "description": "Duck below the reeds in Snipe Fen. Sun reaches the bed here more easily than in the depths of the Mere.",
+        "images": [
+          "ReedBed/Deep_16"
+        ],
+        "labels": [
+          "Underwater"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "When the water rises",
+    "packaged": true,
+    "entries": [
+      {
+        "id": "rains",
+        "title": "The storm arrives",
+        "description": "Compare the dry approach with the same ford in the afternoon rain. The barrier falls once the water reaches the road.",
+        "images": [
+          "ReedRain/Weather_01",
+          "ReedRain/Weather_03"
+        ],
+        "labels": [
+          "Before",
+          "Closed"
+        ],
+        "audio": "ReedRain/Front_03"
+      },
+      {
+        "id": "high-water",
+        "title": "The road disappears",
+        "description": "At the crest the barriers on opposite banks mark the submerged road. The villagers cross at Bell Bridge.",
+        "images": [
+          "ReedRain/Weather_02",
+          "ReedRain/Weather_05"
+        ],
+        "labels": [
+          "Rising",
+          "Flood"
+        ],
+        "audio": "ReedRain/Front_05"
+      },
+      {
+        "id": "storm-light",
+        "title": "Light after the rain",
+        "description": "The sun catches water in the wheel tracks on the earlier walk back to Millrace. At night the lights behind the windows take over.",
+        "images": [
+          "ReedRain/Weather_07",
+          "ReedRain/Weather_09"
+        ],
+        "labels": [
+          "Dusk",
+          "Moonlight"
+        ],
+        "audio": "ReedRain/Front_09"
+      }
+    ]
+  },
+  {
+    "title": "Field notes from the third preview",
+    "entries": [
+      {
+        "id": "two-fields",
+        "title": "A ewe at Greenbank",
+        "description": "The farm flock feeds just across the millrace. Listen for the lamb and the answering ewe.",
+        "images": [
+          "DaleHerd/Heft_02"
+        ],
+        "labels": [
+          "Greenbank"
+        ],
+        "audio": "DaleHerd/Herd_01"
+      },
+      {
+        "id": "high-fold",
+        "title": "The upper fold",
+        "description": "A second flock lives beside Glass Tarn, well above the mill. Their voices carry across the pasture.",
+        "images": [
+          "DaleHerd/Heft_09"
+        ],
+        "labels": [
+          "Shepherds Rest"
+        ],
+        "audio": "DaleHerd/Herd_02"
+      },
+      {
+        "id": "turning",
+        "title": "Autumn comes to the low woods",
+        "description": "Compare the herb layer and the hornbeams from the same crossing on two mornings. The spruces stay green.",
+        "images": [
+          "DaleTour/01",
+          "DaleAutumn/01"
+        ],
+        "labels": [
+          "First spring",
+          "Day 52"
+        ]
+      },
+      {
+        "id": "jetty-light",
+        "title": "First light and last light",
+        "description": "A cold morning at the landing and a summer-coloured evening on the Mere. Watch the snow line across the water.",
+        "images": [
+          "DaleFrost/06",
+          "DaleDusk/06"
+        ],
+        "labels": [
+          "Day 84 · 07:39",
+          "Day 1 · 19:30"
+        ]
+      },
+      {
+        "id": "loom",
+        "title": "A loom in a window bay",
+        "description": "A partly woven blanket catches the morning light inside Greenbank. The windows are an important part of the working day.",
+        "images": [
+          "DaleTown/Life_19"
+        ],
+        "labels": [
+          "The loom"
+        ]
+      },
+      {
+        "id": "stormday",
+        "title": "Daylight under the storm",
+        "description": "The same ford after the high-water warning. Cloud cover and solar attenuation previously turned afternoon into night. The revised lighting keeps the road, wet stones and far bank visible.",
+        "images": [
+          "DaleRain/Weather_03",
+          "DovetailRain/Weather_03"
+        ],
+        "labels": [
+          "Win64 · before",
+          "Editor game · revised light"
+        ]
+      },
+      {
+        "id": "millwork",
+        "title": "Morning at the mill",
+        "description": "See Tom with his sieve beside the door. The sacks inside reflect the live store count.",
+        "images": [
+          "DovetailWorkers/Workers_Mill"
+        ],
+        "labels": [
+          "Editor game · work study"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "The chambers of Greywash",
+    "entries": [
+      {
+        "id": "the-log",
+        "title": "A crossing made from a windfall",
+        "description": "The old spruce still carries four colonies of bracket fungi. Two pale planks interrupt the dark run of older timber above it. The field recording was taken from the deck during a spate.",
+        "labels": [
+          "View from the water"
+        ],
+        "images": [
+          "TorrentGorge/Gorge_20"
+        ],
+        "audio": "TorrentRoom/Room_01"
+      },
+      {
+        "id": "follow-the-brook",
+        "title": "A cool draft above the shingle",
+        "description": "Where the sound of the current begins to change, look for a shelf on the bank. Stones from opposite sides have jammed across the channel, leaving a gap over the water.",
+        "labels": [
+          "Before the slips",
+          "Interlocked blocks"
+        ],
+        "images": [
+          "SpindriftGorge/Gorge_01",
+          "TorrentGorge/Gorge_01"
+        ],
+        "audio": "TorrentRoom/Room_02"
+      },
+      {
+        "id": "under-the-roof",
+        "title": "On the dry side of the water",
+        "description": "Step under the roof during rain. The drops nearest the eye disappear. This is the full game mix in the dark part of the passage. The pitched sounds come from individual drops landing in small pools.",
+        "labels": [
+          "Looking out"
+        ],
+        "images": [
+          "TorrentGorge/Gorge_03"
+        ],
+        "audio": "TorrentRoom/Room_03"
+      },
+      {
+        "id": "the-return",
+        "title": "What the rock gives back",
+        "description": "At the same listening position the recorder taps only the reverb submix. An Electric Dreams cave impulse colours the sound of the spring, the current and water slipping off the ceiling.",
+        "labels": [
+          "Downstream in the chamber"
+        ],
+        "images": [
+          "TorrentGorge/Gorge_24"
+        ],
+        "audio": "TorrentRoom/Room_04"
+      },
+      {
+        "id": "rain-side",
+        "title": "Out into the rain",
+        "description": "Brown water carries material downstream around the bend. The sheltered mix falls away once the listener can see the sky again.",
+        "labels": [
+          "Below the overhang"
+        ],
+        "images": [
+          "TorrentRoom/Room_05"
+        ],
+        "audio": "TorrentRoom/Room_05"
+      },
+      {
+        "id": "sill",
+        "title": "A second head of water",
+        "description": "Snowmelt issues under a tilted sill. The same stone kit fits a steeper channel and a wider, taller jet. Here the rockfall stops short of the pool, leaving the sky open.",
+        "labels": [
+          "Bare slope",
+          "Snowmelt outlet"
+        ],
+        "images": [
+          "SpindriftGorge/Gorge_09",
+          "TorrentGorge/Gorge_09"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Reading the slopes",
+    "entries": [
+      {
+        "id": "fen-shelves",
+        "title": "Above the fen",
+        "description": "The long black edges belonged to one wide scan tipped against a steep hillside. In the revised bank, each rock has its own bearing and buried base.",
+        "images": [
+          "DovetailHills/Land_09",
+          "SpindriftGorge/Gorge_18"
+        ],
+        "labels": [
+          "Wide benches",
+          "Broken outcrops"
+        ]
+      },
+      {
+        "id": "west-cut",
+        "title": "Greywash from Bell Crag",
+        "description": "Look high on the far right. The gorge wall now follows two sets of bank normals measured along the stream. The bed stays at its original elevation.",
+        "images": [
+          "DovetailHills/Land_10",
+          "SpindriftGorge/Gorge_17"
+        ],
+        "labels": [
+          "Bare cut",
+          "First rock faces"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Silt and settlement",
+    "entries": [
+      {
+        "id": "brown-water",
+        "title": "At the high mark",
+        "description": "The ford closes during the downpour. The earlier storm left this reach pale green. Fine sediment now warms the rising water and softens the view of the road beneath it.",
+        "images": [
+          "DovetailRain/Weather_05",
+          "SpindriftRain/Weather_05"
+        ],
+        "labels": [
+          "Early storm material",
+          "Suspended sediment"
+        ]
+      },
+      {
+        "id": "after-front",
+        "title": "After the front",
+        "description": "A little later in the same storm the sky has brightened. Fines remain in the water after the rain has begun to ease.",
+        "images": [
+          "SpindriftRain/Weather_05",
+          "SpindriftRain/Weather_06"
+        ],
+        "labels": [
+          "High water",
+          "Receding water"
+        ]
+      },
+      {
+        "id": "shingle",
+        "title": "What the lake leaves",
+        "description": "A line of bleached sticks and stones follows the strand near the jetty. The algorithm skips the boarding platform and the boats’ draught.",
+        "images": [
+          "DovetailHills/Land_08",
+          "SpindriftHills/Land_08"
+        ],
+        "labels": [
+          "Bare shore",
+          "Wrack line"
+        ]
+      },
+      {
+        "id": "ashlar",
+        "title": "Under the arch",
+        "description": "One of the oldest walls lies on the bottom of the Mere. Look at the left shoulder of the arch, where water was visible through the masonry.",
+        "images": [
+          "DovetailBed/Deep_09",
+          "SpindriftBed/Deep_09"
+        ],
+        "labels": [
+          "Open joints",
+          "Fitted stones"
+        ]
+      },
+      {
+        "id": "sheaf",
+        "title": "Iona’s oats",
+        "description": "She carries the bundle under its tie. The cut ends vary in length and the seed heads pass to the outside of her wrist.",
+        "images": [
+          "DovetailWorkers/Workers_Farm",
+          "SpindriftWorkers/Workers_Farm"
+        ],
+        "labels": [
+          "First sheaf",
+          "Rebound stalks"
+        ]
+      },
+      {
+        "id": "barley-pins",
+        "title": "Slate and oak",
+        "description": "The tower’s row of pins now sits against the timber below the slate roof. The big bell turns in the wind-worn frame.",
+        "images": [
+          "DovetailBells/Bell_06",
+          "SpindriftBells/Bell_06"
+        ],
+        "labels": [
+          "Earlier eaves",
+          "Seated pins"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Bell Bridge and the watch",
+    "entries": [
+      {
+        "id": "bellbridge",
+        "title": "A span of local stone",
+        "description": "The high arch carries the road when the low crossing floods. Compare the faces of the parapet and the cut stones at the arch.",
+        "images": [
+          "DaleBells/Bell_10",
+          "DovetailBells/Bell_10"
+        ],
+        "labels": [
+          "First span",
+          "Rubble, coping and arch stones"
+        ]
+      },
+      {
+        "id": "bellframe",
+        "title": "A date above the door",
+        "description": "The opening lines up with Seven Veils. The year on the rebuilt tower is a clue to what lies beneath the Mere.",
+        "images": [
+          "DaleBells/Bell_01",
+          "DovetailBells/Bell_01"
+        ],
+        "labels": [
+          "Original courses",
+          "Rebuilt watch"
+        ]
+      },
+      {
+        "id": "rope",
+        "title": "One stroke carries to the fields",
+        "description": "Walk through the arch and press E to ring the bell. The striped pull tracks the rotation of the wheel upstairs.",
+        "images": [
+          "DovetailBells/BellRope"
+        ],
+        "labels": [
+          "First-person trial"
+        ]
+      },
+      {
+        "id": "eaves",
+        "title": "Under the eaves",
+        "description": "Looking straight up from the base exposed a gap between the hip rafters. The roof now has oak boards, slate courses, straps and a copper ridge.",
+        "images": [
+          "DaleBells/Bell_05",
+          "DovetailBells/Bell_05"
+        ],
+        "labels": [
+          "From below",
+          "Boarded and tiled"
+        ]
+      },
+      {
+        "id": "roof",
+        "title": "At the height of the wheel",
+        "description": "The old watch was simpler. On the ridge of its successor a vane turns into the wind.",
+        "images": [
+          "DaleBells/Bell_06",
+          "DovetailBells/Bell_06"
+        ],
+        "labels": [
+          "Early roof",
+          "Slate and bell wheel"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Small movements",
+    "entries": [
+      {
+        "id": "stroke",
+        "title": "A wake on the Mere",
+        "description": "The camera stays just above the surface for two swimming strokes. Slide across the heels and shoulders to see the broken pressure arcs. The ripples disperse when the swimmer rests.",
+        "images": [
+          "DovetailWater/River_Wake_01",
+          "DovetailWater/River_Wake_02"
+        ],
+        "labels": [
+          "Control swim",
+          "With the wake"
+        ]
+      },
+      {
+        "id": "coverts",
+        "title": "Over the meadow",
+        "description": "Two rows of overlapping feathers catch the sun at the front of a swift’s wing. In the valley the birds alternate short flapping runs with long glides.",
+        "images": [
+          "DovetailWings/Wing_02"
+        ],
+        "labels": [
+          "Feeding flight"
+        ]
+      },
+      {
+        "id": "slip",
+        "title": "Across the channel",
+        "description": "A swift banks just above open water. The tail opens on tighter turns.",
+        "images": [
+          "DovetailWings/Wing_07"
+        ],
+        "labels": [
+          "Banking turn"
+        ]
+      },
+      {
+        "id": "silt",
+        "title": "The crushing stone",
+        "description": "The same trough before and after the stonework acquired a film of sediment. Look at the submerged grooves along the rim.",
+        "images": [
+          "DaleBed/Deep_04",
+          "DovetailBed/Deep_04"
+        ],
+        "labels": [
+          "Clean stone",
+          "Worn stone"
+        ]
+      },
+      {
+        "id": "handover",
+        "title": "From the mill stock",
+        "description": "Tom picks up the blue sack at the skid. After he grinds the grain, the physical stock and the ledger both change.",
+        "images": [
+          "DovetailMarket2/Market2_Handoff"
+        ],
+        "labels": [
+          "A sack for the mill"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Valley studies",
+    "entries": [
+      {
+        "id": "millrace",
+        "title": "A view up the Aster",
+        "description": "The player starts on the east bank of the millrace. The bridge follows the high-water route and the bell sits above its west end. Compare the bare terrain with the first layer of hand-directed trees and cliffs.",
+        "images": [
+          "RiverAerial/Opening",
+          "FallsAndRanks/Opening"
+        ],
+        "labels": [
+          "First survey",
+          "Geology"
+        ]
+      },
+      {
+        "id": "water-depth",
+        "title": "A gap in the current",
+        "description": "The first water capture read a coarse heightmap. It hid part of the central channel behind a rectangular shelf. A second capture after loading the detailed bed restored the full width.",
+        "images": [
+          "FallsAndRanks/Water_01",
+          "TerrainWarm/Water_01"
+        ],
+        "labels": [
+          "Cold terrain",
+          "Loaded terrain"
+        ]
+      },
+      {
+        "id": "falls",
+        "title": "Seven Veils",
+        "description": "The upper beck and the pool meet at a 16.3 m drop. Early views exposed a straight wall east of the water curtain.",
+        "images": [
+          "FallsAndRanks/Water_06",
+          "ForestFalls/Water_06"
+        ],
+        "labels": [
+          "First flanks",
+          "Reworked ledge"
+        ]
+      },
+      {
+        "id": "forest",
+        "title": "A forest takes root",
+        "description": "The first full layer of conifers, scrub, wildflowers and forest floor reaches the valley. The mill and the bell mark the way into town.",
+        "images": [
+          "FallsAndRanks/Opening",
+          "FirstForest/Opening"
+        ],
+        "labels": [
+          "Field trees",
+          "Regional growth"
+        ]
+      },
+      {
+        "id": "needles",
+        "title": "A conifer beyond thirty metres",
+        "description": "The first assembly shed its needles at viewing distance. Voxel preservation keeps the outline of the upland trees. Compare the upper slopes, the mill track and the near bank.",
+        "images": [
+          "FirstForest/01",
+          "Verdant/01"
+        ],
+        "labels": [
+          "First forest",
+          "Voxel foliage"
+        ]
+      },
+      {
+        "id": "eddies",
+        "title": "Riffles under Bell Bridge",
+        "description": "An exposed root and stones divert the current. The second pass narrows the wake and adds smaller submerged pebbles. The pale streak beside the root still needs more breakup.",
+        "images": [
+          "RiverLive/River_Eddy_01",
+          "RiverGrade/River_Eddy_01"
+        ],
+        "labels": [
+          "First wake",
+          "Revised wake"
+        ]
+      },
+      {
+        "id": "pool",
+        "title": "In the plunge pool",
+        "description": "At water level, the lip of Seven Veils is out of sight. A separate curtain, spray, foam and surface impulses come together around the swimmer.",
+        "images": [
+          "RiverGrade/River_Plunge"
+        ],
+        "labels": [
+          "Seven Veils"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Generation studies",
+    "entries": [
+      {
+        "id": "survey",
+        "title": "Low Water, same lens",
+        "description": "Aster Vale and a separate survey copy. The fifth control point moves 16 m east. The camera, all other control points, the seed and the game clock start remain fixed.",
+        "images": [
+          "OldBend/Study_01",
+          "NewBend/Study_01"
+        ],
+        "labels": [
+          "Original survey",
+          "One knot east"
+        ]
+      },
+      {
+        "id": "lowwater",
+        "title": "Roots follow the bank",
+        "description": "Look down from 37 m above the mill datum. The old centre moves onto the bank. Epic Water drives the channel, Epic Biome Core revises two tiles and two Electric Dreams placements follow the curve.",
+        "images": [
+          "OldBend/Study_02",
+          "NewBend/Study_02"
+        ],
+        "labels": [
+          "Earlier channel",
+          "Edited channel"
+        ]
+      },
+      {
+        "id": "bend-camp",
+        "title": "Looking across the bend",
+        "description": "The same local update from an oblique angle. The full rebuild reproduced the placement hashes from the saved copy.",
+        "images": [
+          "OldBend/Study_03",
+          "NewBend/Study_03"
+        ],
+        "labels": [
+          "Earlier channel",
+          "Edited channel"
+        ]
+      },
+      {
+        "id": "control",
+        "title": "Upriver control view",
+        "description": "The survey revisited the mill after moving the bend. All 287 protected entries kept their exact recorded identities and poses. Water, leaves, people and clouds keep moving during the captures.",
+        "images": [
+          "OldBend/Study_05",
+          "NewBend/Study_05"
+        ],
+        "labels": [
+          "Original valley",
+          "After the edit"
+        ]
+      },
+      {
+        "id": "bend",
+        "title": "One bend moved sixteen metres",
+        "description": "The camera stays fixed as a river station shifts sideways. Watch where the gravel, reeds and banks follow the new shoreline. The timber marker and the two untouched tiles keep their positions.",
+        "images": [
+          "@ValeBiome/GameSession/Saved/Agent/ValeReach.png",
+          "@ValeBiome/GameSession/Saved/Agent/ValeBend.png"
+        ],
+        "labels": [
+          "Original reach",
+          "Revised bend"
+        ]
+      },
+      {
+        "id": "meadow",
+        "title": "Low in the meadow",
+        "description": "At a height of 53 cm, the spaces between plants become obvious. The revised grasses reach into adjacent clumps.",
+        "images": [
+          "@ValeBiome/FirstComparison/ValePasture.png",
+          "@ValeBiome/GameSession/Saved/Agent/ValePasture.png"
+        ],
+        "labels": [
+          "Original grass",
+          "Overlapping blades"
+        ]
+      },
+      {
+        "id": "oats",
+        "title": "The crop changes with the season",
+        "description": "A controlled side view of the same oat stand. Growth and colour respond to a shared seasonal signal.",
+        "images": [
+          "@ValeBiome/Botany_Spring.png",
+          "@ValeBiome/Botany_Ripe.png"
+        ],
+        "labels": [
+          "Spring",
+          "Ripe grain"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Field tests",
+    "entries": [
+      {
+        "id": "grass",
+        "title": "The cart road",
+        "description": "The fork at Greenbank now bears two wheel tracks. Grass fills gaps outside the tread and the cart has stopped beside the oats.",
+        "images": [
+          "PearlTour/03",
+          "HearthTour/03"
+        ],
+        "labels": [
+          "First package",
+          "Replanted verge"
+        ]
+      },
+      {
+        "id": "dock",
+        "title": "A boat on the Mere",
+        "description": "A clinker-built boat rests beside the nets. You can hear the water under the hull and the line pulling against its mooring.",
+        "images": [
+          "PearlTour/06",
+          "HearthTour/06"
+        ],
+        "labels": [
+          "Empty stage",
+          "Boat and net"
+        ]
+      },
+      {
+        "id": "jet",
+        "title": "Stone and spray",
+        "description": "The denser curtain obscured the walls of Seven Veils. Now more of the dark shelf shows between the separate streams.",
+        "images": [
+          "PearlTour/02",
+          "HearthTour/02"
+        ],
+        "labels": [
+          "First curtain",
+          "Broken cascade"
+        ]
+      },
+      {
+        "id": "rootbank",
+        "title": "Water around a root",
+        "description": "Revised foam follows the rim of the stone and leaves enough clear water to see the shallows.",
+        "images": [
+          "RiverGrade/River_Eddy_01",
+          "HearthRiver/River_Eddy_01"
+        ],
+        "labels": [
+          "Straight streak",
+          "Rock eddy"
+        ]
+      },
+      {
+        "id": "ford",
+        "title": "The ford goes under",
+        "description": "During the first storm the gauge reaches the closure threshold. The two barriers swing down and travellers change routes.",
+        "images": [
+          "HearthRain/Weather_02",
+          "HearthRain/Weather_04"
+        ],
+        "labels": [
+          "Rising water",
+          "Road closed"
+        ]
+      },
+      {
+        "id": "dusk",
+        "title": "From sunset to moonrise",
+        "description": "After the flood, a little light still reaches the tops. The miller keeps a window lit.",
+        "images": [
+          "HearthRain/Weather_08",
+          "HearthRain/Weather_09"
+        ],
+        "labels": [
+          "Dusk",
+          "Moonlight"
+        ]
+      },
+      {
+        "id": "night",
+        "title": "Reading the path at night",
+        "description": "The first moon was a dull amber. With the colour channels corrected, the snowline and both ends of Bell Bridge are visible at night.",
+        "images": [
+          "StormRain/Weather_09",
+          "HearthRain/Weather_09"
+        ],
+        "labels": [
+          "First package",
+          "Revised moon"
+        ]
+      },
+      {
+        "id": "trade",
+        "title": "The midday exchange",
+        "description": "Iona, Nell and Tom weigh up the remaining grain at the covered market. The afternoon delivery depends on how full the bins are.",
+        "images": [
+          "HearthMarket1/Market1_Turn2"
+        ],
+        "labels": [
+          "Corn exchange"
+        ]
+      }
+    ]
+  }
+]

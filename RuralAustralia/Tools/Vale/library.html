@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aster Vale · Field library</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1a322f;--paper:#f5f4ed;--thin:#d6d9cd;--moss:#516b60;--link:#075d5f;--brass:#ad6138}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.53 "Segoe UI",sans-serif}
+header{background:#123a38;color:#fafaf1;padding:20px 4vw 24px;display:flex;align-items:end;justify-content:space-between;gap:15px;flex-wrap:wrap}
+h1,h2{font:normal clamp(27px,2.1vw,36px)/1.2 Georgia,serif;letter-spacing:-.4px;margin:6px 0}
+h2{font-size:30px;overflow-wrap:anywhere}
+h3,summary{font-size:14px;font-weight:650;margin:21px 0 5px}
+p{margin:6px 0}
+a,button{color:var(--link);cursor:pointer}
+a:hover{text-decoration:underline}
+small,.tiny{font-size:11px;letter-spacing:1.75px;text-transform:uppercase;font-weight:650}
+header small{color:#cecba5}
+header p{font-size:13px;color:#c6d9ce}
+input,select,button{font:inherit;border:1px solid #bec8bd;border-radius:4px;padding:8px 13px;background:#fff;color:inherit;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #c67a43;outline-offset:1px}
+button{color:var(--link);font-weight:550}
+button:hover{background:#ebf1ed}
+button:disabled{opacity:.42;cursor:default}
+body{display:grid;grid-template-rows:auto auto 1fr;height:100dvh}
+#filters{display:grid;gap:9px;grid-template-columns:minmax(180px,2fr) repeat(4,1fr) auto;padding:18px 4vw;border-bottom:1px solid var(--thin)}
+main{display:grid;grid-template-columns:minmax(290px, .92fr) minmax(340px,1fr);min-height:0}
+section{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--thin)}
+#results,article{overflow:auto;scrollbar-color:#b4c6bc transparent}
+#strip{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--moss);font-size:13px;border-bottom:1px solid var(--thin);padding:10px 24px 10px 4vw}
+#results button{display:block;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--thin);padding:14px 26px 15px 4vw;border-radius:0;color:var(--ink);font-weight:400}
+#results button:hover{background:#e8ebe1}
+#results .current{background:#dce7dc;box-shadow:inset 4px 0 0 #096257}
+#results strong{display:block;font-weight:600;overflow-wrap:anywhere;font-size:16px;margin:3px 0}
+#results p{font-size:12px;line-height:1.4;color:var(--moss);overflow-wrap:anywhere;margin:2px 0}
+#results small,article small{color:var(--brass)}
+article{padding:27px 4vw 38px 3vw;background:#fdfdf9}
+code{font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere;user-select:all;display:block;margin:10px 0 17px;color:var(--link)}
+.faint,.empty{color:var(--moss);font-size:13px}
+.empty{padding:28px 4vw}
+ul,ol{padding-left:22px}
+li{margin:6px 0;overflow-wrap:anywhere;font-size:14px}
+summary{cursor:pointer}
+article a{display:inline-block;overflow-wrap:anywhere;max-width:100%}
+hr{border:none;border-top:1px solid var(--thin);margin:23px 0}
+@media(max-width:850px){#filters{grid-template-columns:1fr 1fr 1fr}#query{grid-column:span 2}main{grid-template-columns:1fr}section{height:42dvh}body{display:block}article{min-height:40dvh}h2{font-size:25px}header p{display:none}}
+</style>
+<header><div><small>Aster Vale &nbsp; / &nbsp; World development</small><h1>Field library</h1></div><p>Unreal Engine 5.9 &nbsp; · &nbsp; Private local catalogue</p></header>
+<div id="filters">
+<input id="query" type="search" aria-label="Search" placeholder="Search paths, names and guides…" autocomplete="off">
+<select id="kind" aria-label="Kind"><option value="">All kinds</option></select>
+<select id="origin" aria-label="Source"><option value="">All sources</option></select>
+<select id="use" aria-label="Reference type"><option value="">All references</option></select>
+<select id="status" aria-label="Package status"><option value="">All statuses</option></select>
+<button id="reset">Reset</button>
+</div>
+<main>
+<section aria-label="Matches">
+<div id="strip"><span id="count" aria-live="polite"></span><div><button id="prev" aria-label="Previous results">←</button> <button id="next" aria-label="Next results">→</button></div></div>
+<div id="results"></div>
+</section>
+<article id="detail" aria-live="polite"></article>
+</main>
+<script type="application/json" id="data">/*INDEX*/</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const db=JSON.parse($("data").textContent), guides=Object.keys(db).filter(p=>db[p].kind==="System");
+const fields=["kind","origin","use","status"], back=new Map(), rank={Guide:0,Entry:1,Hard:2,Soft:3,Library:4};
+const keys=Object.keys(db).sort((a,b)=>rank[db[a].use]-rank[db[b].use]);
+function make(tag,parent,text,cls){
+ const el=document.createElement(tag); if(text!==undefined)el.textContent=text;
+ if(cls)el.className=cls;parent.appendChild(el);return el;
+}
+const names={Entry:"Entry point",Hard:"Hard reference",Soft:"Includes a soft reference",Library:"Library only",Guide:"System guide"};
+for(const field of fields){
+ const values=new Set(keys.map(k=>db[k][field]));
+ for(const v of [...values].sort())make("option",$(field),field==="use"?names[v]:v).value=v;
+}
+for(const k of keys){
+ const item=db[k];item.words=[k,item.title,item.kind,item.origin,item.status,item.build,item.purpose,item.controls,item.example,item.limits,...Object.keys(item.locations||{})].join(" ").toLowerCase();
+ for(const path of item.hard.concat(item.soft)){
+  if(!back.has(path))back.set(path,[]);back.get(path).push(k);
+ }
+}
+let hits=[],start=0,active="",limit=50;
+function go(p){
+ if(!db[p])return;
+ active=p;const i=hits.indexOf(p);
+ if(i>=0)start=Math.floor(i/limit)*limit;
+ show();detail(p);
+ const row=$("results").querySelector(".current");
+ if(row)row.scrollIntoView({block:"nearest"});
+}
+function link(box,path,caption){
+ if(!db[path]){make("span",box,path,"faint");return}
+ const a=make("a",box,caption||path);a.href="#"+encodeURIComponent(path);
+ a.onclick=()=>{if(a.hash===location.hash)go(path)};
+}
+function list(title,paths){
+ if(!paths.length)return;
+ const box=make("details",$("detail"));make("summary",box,title+" · "+paths.length);
+ const ul=make("ul",box);
+ for(const p of paths)link(make("li",ul),p);
+}
+function detail(p){
+ const box=$("detail");box.replaceChildren();box.scrollTop=0;
+ if(!p){make("p",box,"Try fewer words or clear a filter.");return}
+ const r=db[p];make("small",box,r.kind+"  /  "+r.origin);make("h2",box,r.title||p.split("/").pop());
+ make("code",box,p);
+ if(r.kind==="System"){
+  make("p",box,r.purpose);
+  for(const [label,key] of [["Adjustments","controls"],["Example","example"],["Requirements and limits","limits"]]){
+   make("h3",box,label);make("p",box,r[key]);
+  }
+  for(const prefix of r.packages)list(prefix,keys.filter(k=>k.startsWith(prefix)));
+ }else{
+  const mib=(r.bytes/1048576).toLocaleString(undefined,{maximumFractionDigits:2});
+  make("p",box,names[r.use]+"  ·  "+mib+" MiB on disk","faint");
+  if(r.build){
+    const bytes=r.cooked_bytes.toLocaleString();
+    make("p",box,(r.cooked_bytes?bytes+" bytes in ":"Absent from ")+"Win64 build "+r.build,"faint");
+  }
+  const path=[];
+  for(let k=p;k;k=db[k].parent)path.unshift(k);
+  if(db[path[0]].via.length){
+   make("h3",box,"Shortest path from an entry point");
+   make("p",box,db[path[0]].via.join(", "),"faint");
+   const ol=make("ol",box);for(const node of path)link(make("li",ol),node);
+  }
+  const sources=guides.filter(k=>db[k].packages.some(prefix=>p.startsWith(prefix)));
+  if(sources.length){
+   make("h3",box,"Related guides");
+   for(const g of sources)link(make("p",box),g,db[g].title);
+  }
+  if(r.locations){
+   make("h3",box,"Baked biome instances");
+   for(const [layer,metrics] of Object.entries(r.locations))
+    make("p",box,layer+" · "+metrics.instances+" instances in "+metrics.components+" components");
+  }
+  list("Hard dependencies",r.hard); list("Soft dependencies",r.soft);list("Referenced by",back.get(p)||[]);
+ }
+ make("hr",box);
+ make("p",box,"Links follow the editor registry, configuration and game code. The package filter uses an audited Win64 container where available. Archive bytes exclude shared shader libraries and cannot predict memory use. Engine and plugin references appear as plain text.","faint");
+ make("p",box,"Keep private content in the LFS submodule. Check the original sample, plugin and asset terms before sharing or redistributing.","faint");
+}
+function show(){
+ const out=$("results");out.replaceChildren();out.scrollTop=0;
+ const stop=Math.min(hits.length,start+limit);
+ $("count").textContent=hits.length?(start+1)+"–"+stop+" of "+hits.length.toLocaleString():"No matches";
+ $("prev").disabled=!start;$("next").disabled=stop>=hits.length;
+ if(!hits.length)make("p",out,"No matching entries.","empty");
+ for(const p of hits.slice(start,stop)){
+  const r=db[p],b=make("button",out);b.onclick=()=>{
+   const fragment="#"+encodeURIComponent(p);
+   if(location.hash===fragment)go(p);else location.hash=fragment;
+  };
+  make("small",b,r.kind+" · "+r.origin);make("strong",b,r.title||p.split("/").pop());
+  make("p",b,r.purpose||p);if(p===active){b.className="current";b.setAttribute("aria-current","true")}
+ }
+}
+function filter(){
+ const q=$("query").value.toLowerCase().trim().split(/\s+/);
+ hits=keys.filter(k=>fields.every(f=>!$(f).value||$(f).value===db[k][f])&&q.every(w=>db[k].words.includes(w)));
+ start=0;active=hits[0];show();detail(active);
+}
+for(const f of fields)$(f).onchange=filter;
+$("query").oninput=filter;
+$("next").onclick=()=>{start+=limit;show()};$("prev").onclick=()=>{start-=limit;show()};
+$("reset").onclick=()=>{for(const f of [...fields,"query"])$(f).value="";filter();$("query").focus()};
+function navigate(){try{const p=decodeURIComponent(location.hash.slice(1));if(db[p])go(p)}catch{}}
+window.onhashchange=navigate;
+filter();navigate();
+</script></html>

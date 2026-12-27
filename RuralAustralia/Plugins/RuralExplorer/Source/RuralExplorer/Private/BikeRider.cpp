@@ -256,6 +256,8 @@ namespace
 FAnimInstanceProxy* UBikeRider::CreateAnimInstanceProxy(){return new FBikePoseProxy(this);}
 void UBikeRider::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy){delete static_cast<FBikePoseProxy*>(Proxy);}
 
+#include "SwimPose.inl"
+
 FVector UBikeRider::Grip(int32 Side,double Steering)
 {
     return Pivot()+FRotator(0,Steering,0).RotateVector(FVector(0,Side*30.,20));

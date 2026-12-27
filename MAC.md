@@ -1,6 +1,12 @@
-# Rural Australia for Apple Silicon
+# Aster Vale for Apple Silicon
 
 This is a source port for Unreal Engine 5.9. The Mac build and GPU tests still need to run on macOS. The Windows package and build script are separate.
+
+## Transfer a local revision
+
+Before the private assets and corresponding source revision have been pushed, a fresh clone will still contain the last published world. For a private transfer of this working tree, run `.\Export-Mac.ps1 -Check` on Windows first. It checks project files and LFS hydration without writing a ZIP. Then `.\Export-Mac.ps1` creates the local source archive and SHA-256 file under `Builds/MacSource`. Check the digest after copying it to the Mac. Extract it into an empty folder and follow the engine and build steps below. Keep the ZIP private. It contains licensed content.
+
+While the previous asset revision is still checked out, the file check accepts a missing tracked package only if it exists by name in both the completed retirement manifest and its mirror under `RuralAustralia/Saved/Vale/Retired/Content`. The archive is local. It is excluded from transfers and Git. Clean checkouts of the new asset revision do not depend on it.
 
 ## Build and test
 
@@ -48,4 +54,6 @@ bash Build-Mac.sh --test "/path/to/RuralAustralia.app"
 
 Inspect the logs under `TestSaved` or the printed test directory. For a visual comparison, follow the same route through foliage with F6 and F7 at the same scale. Look for trails around the avatar, shimmering leaves and brightness changes. Check the menu, change resolution and scale, switch views, then relaunch to verify saved preferences. The menu FPS counter can help compare the two modes with the cap unlocked. Restore the desired cap afterward.
 
-The source snapshot uses the current project cook list and starting map. The optional CLI features require Node.js in `/opt/homebrew/bin` or `/usr/local/bin`, the chosen CLI, and a local project configured in `AgentProjects.local.json` alongside the app. The game can run offline. The transfer excludes local project folders, credentials, saved games, NVIDIA plugins and engine caches.
+The map is `/Game/Vale/Regions/L_AsterVale`. The app and project retain the RuralAustralia identifiers to preserve saved preferences. The content includes the baked PCG Biome tiles, the Electric Dreams derivatives and the Epic Water actors. Offline play uses the native life simulation. The optional local server sources live under `RuralAustralia/Tools/Vale/Life`. The transfer excludes credentials, saved games, NVIDIA plugins and engine caches.
+
+The project inherits both Metal SM5 and SM6 from UE 5.9. Epic lists software Lumen and TSR for M1 and later. Nanite and virtual shadow maps have beta support on M2 and later in the [Mac requirements](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine). Compare canopies and trunk collision on the actual device, especially the Nanite assemblies and masked virtual textures. Check water depth, the four swim transitions and the frame cap. Collect a separate `-ValeTour` log to cover all eight spawn points. No Mac performance or rendering parity is inferred from Windows measurements.

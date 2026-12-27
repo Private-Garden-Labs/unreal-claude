@@ -1,4 +1,4 @@
-# Rural Australia
+# Aster Vale
 
 For Apple Silicon builds follow `MAC.md` and use `bash Build-Mac.sh --verify`.
 The Windows packaging and publication steps below apply only to Windows.
@@ -17,9 +17,19 @@ Keep this a standalone Windows exploration game. The user launches
 - Work from `RuralAustralia/RuralAustralia.uproject` and its sibling
   `Content/`, `Config/` and `Plugins/` directories. Unreal Engine 5.9 is
   installed at `%USERPROFILE%\Epic Games\UE_5.9`.
-- Use Unreal's headless Python tools for routine scene edits. No MCP server
-  is required. See `RuralAustralia/Saved/Inspection/check_scene_edit.py`
-  for a tested example of placing a mesh and verifying it after reload.
+- Use Unreal's headless Python tools for routine scene edits. Start with
+  `RuralAustralia/Tools/Vale/Run.ps1` and the workflow in `VALE.md`.
+  Run `.\Build.ps1 -EditorOnly` after changing local modules, with no editor
+  or game instance using those binaries. No MCP server is required.
+- Aster Vale uses Epic Water, PCG Biome Core and Sample, and Electric Dreams.
+  Keep the original samples available for reference. Extend the existing
+  graphs and authoring layers. Preserve the source package paths of imported
+  dependencies. Create project derivatives under `/Game/Vale`.
+- `Tools/Vale/basin.py` is the canonical survey. The region builder reads
+  the live Water bodies before reconstructing terrain and habitat. Capture
+  manual water edits before rebuilding. Use the smallest appropriate pass,
+  measure it, and check the map after reopening. Keep studies outside the
+  cook list. See `CATALOG.md` before making new assets.
 - Back up affected maps before saving edits. Use Unreal APIs for binary
   assets. Reopen edited maps to check placement and avoid duplicate actors.
 - Check plugin compatibility against the installed engine build. Keep
@@ -27,11 +37,12 @@ Keep this a standalone Windows exploration game. The user launches
 
 ## Defaults to preserve unless requested otherwise
 
-- Start on foot in third person in bushland. Keep WASD movement, mouse look,
-  Space to jump, V to switch first/third person, Esc to pause or resume,
-  and keys 1–4 for bushland, river canyon,
-  country road and the asset showcase. Use Enhanced Input.
-  Keep map bindings in `DefaultInput.ini` aligned with `DefaultGame.ini`'s cook list.
+- Start on foot in third person at Millrace. Keep WASD, mouse look,
+  Space to jump, V for first/third person, Esc to pause or resume, E to
+  interact and T to talk. Use Enhanced Input. The only player map is
+  `/Game/Vale/Regions/L_AsterVale`. Keep 1–8 aligned with the named stops in
+  `basin.py`, the survey, `ExplorerViewport.cpp` and `DefaultInput.ini`.
+  All stops are places on that same map. Tab opens the full survey.
 - Epic's UE 5.9 Game Animation Sample is integrated in RuralAustralia.
   Keep `/Game/Blueprints/GM_Sandbox` and its `SandboxCharacter_CMC` pawn,
   `PC_Sandbox`, motion matching and `IMC_Sandbox` input. Keep
@@ -41,24 +52,25 @@ Keep this a standalone Windows exploration game. The user launches
   WASD walks by default. Hold either Shift key to sprint and release it
   to walk again. C crouches. Keep `ExplorerPlayerInput` in
   `DefaultInput.ini` so sprint release clears the sample's run fallback.
-  Verify the forward gait on the country road before, during and after
+  Verify the forward gait on the Greenbank farm lane before, during and after
   Shift (200, 700 and 200 cm/s) after changing the input or sample assets.
 - Use a complete library avatar. The default visual is the sample's original
   `/Game/Blueprints/RetargetedCharacters/BP_Twinblast`. Leave its head,
-  outfit and rig intact. `/Game/RuralPlayer/BP_Explorer` is retired.
+  outfit and rig intact. Resident outfits belong to separate characters.
   The pawn mesh scale of 1.003130 targets 188 cm from soles to crown
   in the reference pose, excluding hair. Keep its capsule half-height
   at 94 cm. Preserve the other two presets' proportions. Check these
   settings and both game mode class lists after any
-  sample update. See `RuralAustralia/Saved/Inspection/verify_preset.py`.
-- Check spawns in packaged gameplay. The canyon uses ridge collision above
-  the landscape that headless traces can miss. The working spawn is
-  (5860, 1500, 3180). The original maps are in `RuralAustralia/Saved/BeforeCharacter`.
+  sample update. See `RuralAustralia/Tools/Vale/verify_preset.py`.
+- Check every arrival in packaged gameplay. Also test the crossings,
+  water entry and exit, residents and the continuous walk after layout changes.
+  Preserve the player's settings, save history and backups. Never use a
+  player's live world for tests. Use `-ValeSeries` for the restart checks.
 - Keep the `RuralExplorer` project plugin and its viewport and local player
-  class settings in `DefaultEngine.ini`. The Slate menu handles map travel,
-  character, camera, FPS limit and counter, DLSS, display mode, resolution
-  (at most five options) and quitting. Keep the map card textures in
-  `/Game/RuralMenu` in the cook list. Borderless uses the desktop size.
+  class settings in `DefaultEngine.ini`. The Slate pause menu has Resume,
+  Settings and Quit. Preserve the nested controls and at most five resolution
+  options. Borderless uses the desktop size. H toggles the bottom-left inset.
+  Keep the survey texture and supporting assets in the cook list.
   Keep Esc out of the debug quit bindings. Test V and Esc during gameplay
   and while paused. Use `Shot SHOWUI` for screenshots of the menu.
 - Default to 3840×2160 fullscreen, DLSS Balanced at 58% render scale and a 60 FPS
@@ -88,3 +100,12 @@ Keep this a standalone Windows exploration game. The user launches
 - For graphics changes, verify the runtime log shows a DLSS feature with
   `NGXPerfQuality=Balanced(1)` and a 3840×2160 destination. Query
   `t.MaxFPS` in the running build to confirm the cap. Report any untested changes.
+- Use `RuralAustralia/Tools/Vale/Review.ps1 -Preview` for individual game
+  checks or `Proof.ps1` for a suite. Compare real game frames at matching
+  viewpoints. The gallery and catalogue are local reports in
+  `RuralAustralia/Saved/Vale`. Refresh the registry, package audit, catalogue
+  and `PROGRESS.md` when their inputs change.
+- Never store service credentials in the client or package. Keep provider
+  requests opt-in and server-side. The current offline simulation and the
+  optional authority share the same validated state model. The older project
+  demonstration in `Tools/Legacy` is outside the runtime.

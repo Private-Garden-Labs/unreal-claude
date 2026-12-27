@@ -1,0 +1,925 @@
+[
+  {
+    "path": "Tools/Vale/assemble.py",
+    "title": "Region builder",
+    "packages": [
+      "/Game/Vale/Regions"
+    ],
+    "purpose": "Merge Epic Water and Landscape, place the hamlet and stamp ecosystems. Check every metre after a clean reload.",
+    "controls": "Region seed, pass, artist-authored inputs in basin.py",
+    "example": "Generate Aster with all or edit only the river with water.",
+    "limits": "UE 5.9 editor with rendering. Terrain is a single 1,008 m level. Always keep an independent backup."
+  },
+  {
+    "path": "Tools/Vale/landform.py",
+    "title": "Watershed and trail grading",
+    "packages": [
+      "/Game/Vale/Regions"
+    ],
+    "purpose": "Shape a height field around measured spline stations. Soften paths and grade building pads.",
+    "controls": "Survey spacing, field parcels, water depths, spring ledge, noise seed",
+    "example": "Grade an upland switchback or settle a mill apron.",
+    "limits": "Uses Python in the editor. One metre grid, centred on the origin. Verify grades and collision in the game."
+  },
+  {
+    "path": "Tools/Vale/Water/vale_water.py",
+    "title": "Catchments and moving water",
+    "packages": [
+      "/Game/Vale/Water"
+    ],
+    "purpose": "Author rivers, lakes, timber and shelf waters. Read the resulting Epic Water geometry back for other systems.",
+    "controls": "Centreline, stage, radius, depth, current, lake polygon, surface variants",
+    "example": "Aster and Greywash share the constructor. Run Water/check_coast.py for the marine example.",
+    "limits": "UE Water, Water Advanced and water editor utilities. Cooked play reads the level and water profiles."
+  },
+  {
+    "path": "Tools/Vale/Water/cascades.py",
+    "title": "Rock lip and waterfall",
+    "packages": [
+      "/Game/Vale/Water"
+    ],
+    "purpose": "Produce overlapping sheets, mist and plunge detail from a drop profile.",
+    "controls": "Discharge, lip and plunge coordinates, width, drop",
+    "example": "Aster falls and hydrology study.",
+    "limits": "Localised approximation of falling flow. The plunge requires a basin, collision and upstream water."
+  },
+  {
+    "path": "Tools/Vale/Biomes/vale_biomes.py",
+    "title": "PCG Biome tiles",
+    "packages": [
+      "/Game/Vale/Biomes"
+    ],
+    "purpose": "Extend Epic Sample samplers and definitions. Run LocalBiomeCore and BiomeCore, then freeze generated components for play.",
+    "controls": "Layer density, draw range, collision, palette weights, tiling, edit bounds",
+    "example": "RiverProof and Aster share the same fresh water habitats. Littoral adds wrack and dune grass.",
+    "limits": "PCG Biome Core and Sample editor generation. Regenerate on habitat edits. Check draw and shadow costs per layer."
+  },
+  {
+    "path": "Tools/Vale/Biomes/habitat.py",
+    "title": "Habitat survey",
+    "packages": [
+      "/Game/Vale/Biomes"
+    ],
+    "purpose": "Create layer weights from weather exposure, moisture, depth, competition, relief and human exclusion zones.",
+    "controls": "Canopy, soil, exposure, field and path functions, river distance",
+    "example": "Compare the old and new reed belts with Biomes/check_watershed.py.",
+    "limits": "Pure Python evaluation. This predicts growing conditions, without running a multiyear plant model."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Dreams/palette.py",
+    "title": "Electric Dreams assemblies",
+    "packages": [
+      "/Game/Vale/Biomes/Dreams",
+      "/Game/PCG"
+    ],
+    "purpose": "Use typed derivatives of the original point collections, graph hierarchy and mesh references.",
+    "controls": "Assembly key, seed, scale, transform, array of named placements",
+    "example": "IvyBank follows river bends. Other sets make rock faces and decaying logs.",
+    "limits": "The authoring graphs require migrated private Electric Dreams packages. Large first Nanite compile. Preserve source paths."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Botany/plants.py",
+    "title": "Meadows, rushes and grain",
+    "packages": [
+      "/Game/Vale/Biomes/Botany"
+    ],
+    "purpose": "Build local ground cover, flowering clumps, marginal vegetation and cereal crop geometry.",
+    "controls": "Blade dimensions, species, palette, gust and lower detail meshes",
+    "example": "Compare a damp meadow with harvested parcels using Botany/check_plants.py.",
+    "limits": "Use the weather parameter collection. Limit draw distances for tiny clumps."
+  },
+  {
+    "path": "Tools/Vale/uplands.py",
+    "title": "Conifer grower",
+    "packages": [
+      "/Game/Vale/Uplands/SM_FellSpruce",
+      "/Game/Vale/Uplands/PVE"
+    ],
+    "purpose": "Grow an upland spruce from Epic's PVE conifer starter and its branch palette.",
+    "controls": "PVE graph, trunk collision, Nanite assembly export",
+    "example": "Scale and distribute the same individual through two or more mountain stands.",
+    "limits": "Rendered UE 5.9 editor with Nanite assemblies. Avoid merging full branches into a single high-memory mesh. Check fallback rendering on Apple hardware."
+  },
+  {
+    "path": "Tools/Vale/outcrops.py",
+    "title": "River geology and mature trees",
+    "packages": [
+      "/Game/Megascans",
+      "/Game/SmartAssets"
+    ],
+    "purpose": "Orient banks and submerged riffles to the river tangent. Preserve old field trees outside the scatter pass.",
+    "controls": "Bank side, station X, asset set, vertical offset and scale",
+    "example": "Aster and Fell Beck use the same anchored placement recipe.",
+    "limits": "Metre stations assume north to south reaches. Keep stable keys across water edits and check collision."
+  },
+  {
+    "path": "Tools/Vale/ridge.py",
+    "title": "Distant mountain ridges",
+    "packages": [
+      "/Game/Vale/Uplands"
+    ],
+    "purpose": "Join a layered alpine skyline to the outermost terrain samples.",
+    "controls": "Edge, row spacing, snowline, shade, radius",
+    "example": "Use the same generator on all four sides of the catchment.",
+    "limits": "Visual horizon only. The traversable terrain ends at the Landscape edge."
+  },
+  {
+    "path": "Tools/Vale/surfaces.py",
+    "title": "Ground master and seasonal masks",
+    "packages": [
+      "/Game/Vale/Materials",
+      "/Game/Landscape"
+    ],
+    "purpose": "Blend Electric Dreams scan textures by trail, rock, parcel, moisture and altitude data.",
+    "controls": "Virtual textures, survey weights, rain response, texture scales, roughness",
+    "example": "A gravel track, a quiet fen and a cliff share a ground material.",
+    "limits": "Requires the migrated virtual textures and a matching material collection. Refresh survey maps with terrain edits."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/weirfold.py",
+    "title": "Weirfold building kit",
+    "packages": [
+      "/Game/Vale/Hamlet",
+      "/Game/PostOffice"
+    ],
+    "purpose": "Assemble timber frames, shops, furnished homes, mill and waterfowl at surveyed sites.",
+    "controls": "Use, footprint, position, yaw, work details, furnishings and occupancy",
+    "example": "Generate the mill and farm or run Hamlet/fixture.py for the kit study.",
+    "limits": "Reuse the retained PostOffice surface materials. Inspect each door, low eave, tread and rotating object after placement."
+  },
+  {
+    "path": "Tools/Vale/crossings.py",
+    "title": "Bridges, ford and field fences",
+    "packages": [
+      "/Game/Vale/Hamlet"
+    ],
+    "purpose": "Build a raised stone crossing, lower causeway, timber walkways and sloping parcel boundaries.",
+    "controls": "Span, rise, width, pier spacing, gates and ground query",
+    "example": "Timber is shared between a river crossing and the lake landing.",
+    "limits": "Static construction. Verify clearance, flood state and route nodes after moving a crossing."
+  },
+  {
+    "path": "Tools/Vale/memorials.py",
+    "title": "Bells, gauges and cairns",
+    "packages": [
+      "/Game/Vale/Hamlet"
+    ],
+    "purpose": "Build a working bell tower and an older inundated structure. Place measuring staffs and summit stones.",
+    "controls": "Ruin state, survey position, orientation and stage",
+    "example": "Contrast the Weirfold bell with the drowned tower in the lake.",
+    "limits": "Requires matching gameplay tags and ValeSignals.cpp for interactive readings."
+  },
+  {
+    "path": "Tools/Vale/climate.py",
+    "title": "Sky, precipitation and shared wind",
+    "packages": [
+      "/Game/Vale/Climate"
+    ],
+    "purpose": "Prepare lights, atmosphere, clouds and material parameters for the simulation.",
+    "controls": "Weather, Watershed, cloud and light parameters",
+    "example": "Compare morning with rain at the same stop in Review.ps1.",
+    "limits": "ValeEnvironment.cpp updates values in play. Inspect shadow, reflection and volumetric costs on the target GPU."
+  },
+  {
+    "path": "Tools/Vale/acoustics.py",
+    "title": "Environmental sound",
+    "packages": [
+      "/Game/Vale/Sound",
+      "/Game/Audio"
+    ],
+    "purpose": "Locate mechanical, animal, vegetation and water voices. Combine authored loops with Electric Dreams sources.",
+    "controls": "Position, level, falloff, climate category, catchment",
+    "example": "Compare the wheel at the mill with rain at a reed bed.",
+    "limits": "Use Review.ps1 -Audio for the audio device. Keep the Soundscape tag table when moving to another project."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeWater.cpp",
+    "title": "Immersion and interaction",
+    "packages": [
+      "/Game/Vale/Water/Swim"
+    ],
+    "purpose": "Read Epic Water surfaces in play, update flood state, surface responses and local obstacles.",
+    "controls": "Water profile and controller tags, player location, local extent",
+    "example": "Test the river current and the still lake with a floating body.",
+    "limits": "Water Advanced costs scale with local simulation. Only nearby objects need detailed responses."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValePeople.cpp",
+    "title": "Village inhabitants",
+    "packages": [
+      "/Game/Vale/People",
+      "/Game/Vale/Hamlet/Wardrobe"
+    ],
+    "purpose": "Move inhabitants between work and shelter along the village network. Pose clothing and greet nearby players.",
+    "controls": "Identity, occupation, daily events, waypoints, route tags and animation clips",
+    "example": "Follow the farmer and the miller before and during a flood.",
+    "limits": "Three recurring residents. Waypoint navigation relies on a physically clear walk. Test after any terrain changes."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLife.cpp",
+    "title": "Local history and daily simulation",
+    "packages": [],
+    "purpose": "Persist identity, memory, crop events and weather. Apply elapsed time when a saved world reopens.",
+    "controls": "World time, seed, gauge, saved events, world authority",
+    "example": "Run three launches with a matching ValeSeries and ValeSocial 1, 2 and 3.",
+    "limits": "Offline C++ kernel. Tests use isolated files. The daily cycle compresses time."
+  },
+  {
+    "path": "Tools/Vale/Life/authority.py",
+    "title": "Optional loopback authority and AI",
+    "packages": [],
+    "purpose": "Run the shared world kernel with private SQLite records, bounded actions and opt-in providers.",
+    "controls": "Local port, token, provider keys, model, quota and action validation",
+    "example": "Use Life/probe.py to exercise the game with an isolated server. See Life documentation for normal hosting.",
+    "limits": "Local Python and a matching compiled kernel. Provider keys stay on the server. Real responses need configured credentials."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ExplorerMenu.cpp",
+    "title": "Pause, settings and survey",
+    "packages": [
+      "/Game/Vale/Travel"
+    ],
+    "purpose": "Organise display, graphics, audio, controls and character preferences. Keep the inset aligned with the survey.",
+    "controls": "Map scale, inset visibility, camera, preset, DLSS, screen and frame cap",
+    "example": "Toggle the inset from Settings or H and open the detailed survey with Tab.",
+    "limits": "Slate desktop game. The map uses the same north axis and extent as the Landscape. DLSS is hardware dependent."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeCheck.cpp",
+    "title": "Gameplay and visual regression",
+    "packages": [],
+    "purpose": "Repeat fixed viewpoints, input, interactions, camera and frame-time checks in Unreal.",
+    "controls": "Tour, scenery, individual view, clock, precipitation, profile and social test flags",
+    "example": "Run Review.ps1 for the editor game, then repeat with -Preview after packaging.",
+    "limits": "Development builds only. Do not mix editor timing with packaged measurements."
+  },
+  {
+    "path": "Tools/Vale/exchange.py",
+    "title": "Farm, mill and market",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Flood",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Ledger",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_LoadingSkid",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Sack"
+    ],
+    "purpose": "Place trade goods, two ford arms and a market board. The runtime binds named tags to the shared state.",
+    "controls": "Locations in metres and the boom hinge directions. Supply, cargo and river state come from Weirfold.",
+    "example": "Compare the market and mill before and after carrying Iona’s grain.",
+    "limits": "Up to six sacks appear at each yard. The quantities on the market board come from the simulation."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/DistrictBikes.cpp",
+    "title": "Bicycles and return docks",
+    "packages": [
+      "/Game/Vale/Travel/SM_Trail"
+    ],
+    "purpose": "Fit the wheels to the walkable surface and bring the actual sample character on and off the saddle.",
+    "controls": "Dock pose, facing, contact traces, freewheel, steering, braking, pedals and balance",
+    "example": "The Mere, Greenbank and Weirfold share the bike. Each returns to its own dock on travel to the nearest stop.",
+    "limits": "Three dock markers in the current game. Use ValeBicycle to exercise the rider and test each docking point."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeFootfalls.cpp",
+    "title": "Material-aware footfalls",
+    "packages": [
+      "/Game/Vale/Sound/T_AsterFooting"
+    ],
+    "purpose": "Read the CPU copy of the ground survey at the moving foot and mix surface sounds with the actual gait.",
+    "controls": "Texture availability, track, stone, floor cover, water, actor tags and walking speed",
+    "example": "Follow a path onto the footbridge and across the wet river bank with ValeFootfalls.",
+    "limits": "Rebuild the footing texture and ground master together when the survey changes."
+  },
+  {
+    "path": "Tools/Vale/walks.py",
+    "title": "Walkability and route checks",
+    "packages": [],
+    "purpose": "Derive ground checks and an unbroken round trip from the roads and arrival points.",
+    "controls": "Road centerlines, bridge decks, maximum step height, start and numbered itinerary",
+    "example": "Run the ValePaths and ValeHike modes on the same saved survey.",
+    "limits": "Static clearance checks sample the middle of each path. The hike steers through the same game input as the player."
+  },
+  {
+    "path": "Tools/Vale/frames.py",
+    "title": "Frame times by location",
+    "packages": [],
+    "purpose": "Relate game, render, GPU, draw and memory samples to a specific launch and verified display settings.",
+    "controls": "Review label, profile and defaults checks",
+    "example": "Run a complete native ValeProfile on a staged game. Compare medians, slow frames and peaks at the same stops.",
+    "limits": "The frame cap can hide spare capacity. Averages include only the selected measurement windows."
+  },
+  {
+    "path": "Tools/Vale/Dreams/migrate.py",
+    "title": "Reference sample migration",
+    "packages": [
+      "/Game/PCG",
+      "/Game/Audio",
+      "/Game/Megascans"
+    ],
+    "purpose": "Inspect the seven Electric Dreams levels in their original project and copy a checked dependency closure.",
+    "controls": "Source project, roots in migrate.py and dry run or apply",
+    "example": "Run inventory.py in the reference project and validate.py in this project.",
+    "limits": "Keep the separate source project and the private LFS submodule. No external publication of source assets."
+  },
+  {
+    "path": "Tools/Vale/strata.py",
+    "title": "Bedrock, talus and weathered stone",
+    "packages": [
+      "/Game/Vale/Materials/Stone",
+      "/Game/Megascans/3D_Assets/ForestRockFormation"
+    ],
+    "purpose": "Place bands of jointed stone along terrain contours. Scatter matching toe pieces away from water, paths and buildings.",
+    "controls": "Fault centre, length, bedding angle inferred from slope and a scale multiplier. Child finishes tune scan colour independently.",
+    "example": "The same band solver follows the eastern rim and Greywood. Run the strata pass for new band recipes.",
+    "limits": "Editor with rendering. Check contact against actual silhouettes. The six survey slabs are art directed."
+  },
+  {
+    "path": "Tools/Vale/shingle.py",
+    "title": "Pebbles in shallows and around buildings",
+    "packages": [
+      "/Game/Megascans/3D_Assets/SmallStonesPack"
+    ],
+    "purpose": "Sample the riverbed, eaves and worn tracks and instance small scan variants by surface.",
+    "controls": "Seed, channel distance, depth, road width, shelter and route direction.",
+    "example": "Compare the shallow ford deposits with the mill yard. The first combined pass fitted 16,840 stones.",
+    "limits": "The small props have no collision or shadows. They fade within 78 m."
+  },
+  {
+    "path": "Tools/Vale/wear.py",
+    "title": "Traffic and furrows",
+    "packages": [
+      "/Game/Vale/Materials/T_AsterWear",
+      "/Game/Vale/Materials/M_Watershed"
+    ],
+    "purpose": "Project wheel ruts, gravel, doorstep wear and cultivated rows into the landscape master.",
+    "controls": "Paired wheel spacing, irregularity, road segments, door locations, parcel headings and extents.",
+    "example": "The mill road has paired ruts. A foot approach blends into trampled ground around the door.",
+    "limits": "The village field covers 256 m at 12.5 cm intervals. Extend the survey for another settlement."
+  },
+  {
+    "path": "Tools/Vale/oldspan.py",
+    "title": "The drowned road",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Pack_",
+      "/Game/Megascans/3D_Assets/BirchTreeStump"
+    ],
+    "purpose": "Build an older crossing from measured arch segments, ruined plinths, carvings and exposed stumps.",
+    "controls": "Bank ends, span count, breach, deck level and local bed profile.",
+    "example": "The road to the island has intact and broken spans. Use the same pier and breach recipe on a new crossing.",
+    "limits": "Editor pass history. Check overhead approach, dive and collision before reusing near fast water."
+  },
+  {
+    "path": "Tools/Vale/reach.py",
+    "title": "Regional water edits",
+    "packages": [
+      "/Game/Vale/Regions/L_AsterVale"
+    ],
+    "purpose": "Compare measured water stations and the existing merged landscape. Record affected PCG tiles and compositions before editing.",
+    "controls": "World seed, live water bodies and the authoritative basin survey. Capture writes a read-only control-point export.",
+    "example": "Move a station in basin.py and run the water pass. Inspect the change report for untouched tiles and authored landmarks.",
+    "limits": "Run capture before a manual editor change is overwritten. Terrain textures and the merged Landscape are regional."
+  },
+  {
+    "path": "Tools/Vale/bend_study.py",
+    "title": "River edit experiment",
+    "packages": [
+      "/Game/Vale/Studies/",
+      "/Game/Vale/Biomes/LowWaterStudy"
+    ],
+    "purpose": "Change a single Low Water station in an editor-only copy and compare the local result with an independent complete rebuild.",
+    "controls": "The fifth survey station moves 16 m east. The seed, river width and elevation stay fixed.",
+    "example": "Use the same ValeReaches camera set on the original map and then with Review.ps1 -Study.",
+    "limits": "Requires a verified Aster map. The experiment is outside the default cook list."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Flight/insects.py",
+    "title": "Flower and reed pollinators",
+    "packages": [
+      "/Game/Vale/Biomes/Flight/SM_Vale_Copper",
+      "/Game/Vale/Biomes/Flight/SM_Vale_Damselfly",
+      "/Game/Vale/Biomes/Flight/M_Vale_Flight"
+    ],
+    "purpose": "Fit flying insects to actual plant instances. Local material motion responds to light, rainfall and frost.",
+    "controls": "Host mesh, seeded density, perch frame, seasonal signal and wing timing.",
+    "example": "Copper butterflies select flowers. Damselflies use emergent vegetation in the same habitat pass.",
+    "limits": "Three mesh detail levels. Material animation around a fixed host does not implement a migrating population."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/lower_weir.py",
+    "title": "Second settlement study",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes"
+    ],
+    "purpose": "Reuse the timber, slate and masonry workshop on a second set of surveyed sites with a reversed mill race.",
+    "controls": "Building type, centre, doorway yaw, elevation, wheel side and stream stage.",
+    "example": "Compare the ten Weirfold buildings with eight Lower Weir sites. The latter reuse all 53 mesh types in that scene.",
+    "limits": "Editor study outside the player map. Compare path margins and stairs before adopting another layout."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/dressing.py",
+    "title": "Household details",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes"
+    ],
+    "purpose": "Place small traces of work and domestic life in the local frame of a building.",
+    "controls": "Site kind, door transform, seed, ground surface and setback from the path.",
+    "example": "The same detail library supplies gardens, signs and work areas on both settlement layouts.",
+    "limits": "Verify collisions and nearest path clearance when changing a house footprint."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/lightworks.py",
+    "title": "Community lighting work",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Lantern"
+    ],
+    "purpose": "Fit four sleeping lanterns and two movable light sources on bridge caps. Persistent work brings them into use.",
+    "controls": "Bridge marker, level deck, span and width. Visibility follows the community project.",
+    "example": "Change the width and rotate the bridge to reuse the mounts. Verify checks unique positions and light states.",
+    "limits": "The deck must be level and unscaled. Point lights have no dynamic shadows."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeExchange.cpp",
+    "title": "Stocks, slate and flood booms",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes"
+    ],
+    "purpose": "Connect tagged village inventory, market totals, bridge lights and barriers to validated simulation state.",
+    "controls": "Stock and arm tags, ford closure, inventory counts, daylight and project state.",
+    "example": "Deliver grain, visit the mill yard, wait for the flood and compare both approaches.",
+    "limits": "The simulation owns state. Scene actors are a replaceable visualisation of it."
+  },
+  {
+    "path": "Tools/Vale/Life/bell.py",
+    "title": "Bridge project regression",
+    "packages": [],
+    "purpose": "Exercise resident contributions, consequences and save continuity with and without player participation.",
+    "controls": "Starting state, elapsed minutes, player intervention and restarts.",
+    "example": "Compare an early delivery with the settlement funding the work on its own.",
+    "limits": "Headless simulation. Test visible changes separately with the two ValeBridge game chapters."
+  },
+  {
+    "path": "Tools/Vale/package_audit.py",
+    "title": "Standalone content audit",
+    "packages": [],
+    "purpose": "Use UnrealPak to list actual IoStore exports and check for the region, gameplay assets, sample sources and obsolete content.",
+    "controls": "Run --baseline on the old installation, --preview before publishing and --play immediately afterwards.",
+    "example": "Compare package manifests and saved-file hashes. Rerun catalogue.py to add the latest verified package filter.",
+    "limits": "Win64. Reads the private Saved reports and local game only. Run inspect_library.py first."
+  },
+  {
+    "path": "Tools/Vale/album.py",
+    "title": "Photographic comparisons",
+    "packages": [],
+    "purpose": "Index original game captures, compare equal camera poses where logged and require a common final package ID.",
+    "controls": "Shot locators, labels, gallery order and --final validation in shots.json.",
+    "example": "Review the early empty slopes against the planted valley. The slider compares entire frames.",
+    "limits": "Local viewer. Keep the related Saved files with the index. The editor study captures are labelled separately."
+  },
+  {
+    "path": "Tools/Vale/treeline.py",
+    "title": "Shelter on the outer ridges",
+    "packages": [
+      "/Game/Vale/Uplands/SM_FellSpruce",
+      "/Game/Vale/Uplands/SM_Cirque_Fringe",
+      "/Game/Vale/Materials/M_ShelterBelt"
+    ],
+    "purpose": "Fits conifers to the actual triangles of the cirque, including seams between panels. Wind exposure and drainage break up the tree line.",
+    "controls": "Change patchy and the collar depth or update the seed. Use -ValePass=ridge to regenerate all four faces.",
+    "example": "The inner collar uses the full spruce. The high ridges use three smaller branch envelopes with a winter response.",
+    "limits": "The distant part has no shadow, collision or detailed branches. It sits outside the boundary of the walk."
+  },
+  {
+    "path": "Tools/Vale/presshouse.py",
+    "title": "A flooded fruit mill",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Perry",
+      "/Game/Vale/Biomes/Botany/Aquatic"
+    ],
+    "purpose": "Generates a broken gable, stone fruit mill, paired screw press, pollarded pear trees and the collapsed orchard wall beyond the old toll road.",
+    "controls": "Presshouse takes a Packway reference, an offset, a station, and a seed. Use -ValePass=bed for the submerged survey.",
+    "example": "The pool and drowned orchard use the same local bed probes, gravel and habitat clearances. The old bridge and gable share the same wedge-stone arch.",
+    "limits": "A floor needs a bed with less than 39 cm relief. The machinery is an immobile ruin. The inspection camera does not move with a new station."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Botany/aquatic.py",
+    "title": "Plants below the surface",
+    "packages": [
+      "/Game/Vale/Biomes/Botany/Aquatic"
+    ],
+    "purpose": "Selects water plants using the actual surface, bed slope, exposure, light, channel motion and depth. Stamps three-level meshes with flow parameters.",
+    "controls": "Set lake and plant community pairs in beds. Add protected discs, swim lanes and a signed clearance callback.",
+    "example": "A clear mountain lake supports shorter quillwort, moss and stonewort. The warmer fen favours milfoil and pondweed.",
+    "limits": "Motion is material displacement. The spread is an authored distribution, without a population simulation."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/outwork.py",
+    "title": "Farmyard and mooring fittings",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_"
+    ],
+    "purpose": "Builds working details including gate hooks, a cart, scales, stacked goods and a clinker-built boat with a working line.",
+    "controls": "Use place and verify with the actual ground and local fixtures. Change the yard slots in fieldwork or the shore section in moorings.",
+    "example": "One plan supplies Greenbank, the Corn Exchange and the landing on the Mere. A second layout checks the clearance of the same kit.",
+    "limits": "The boat and cart are moored or parked, with no driving controls."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/daylight.py",
+    "title": "Lighting and work inside homes",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_"
+    ],
+    "purpose": "Places daytime fill bounded by the walls and roof. The runtime varies intensity with daylight and cloud.",
+    "controls": "Set the window slots in local. Place after assembling homes and inspect after a fresh load.",
+    "example": "Greenbank pairs this with a loom and dyed wool. The keeper has an instrument desk. The same place settings also go to the miller's house.",
+    "limits": "Local direct light approximates sky bounce. The furniture needs space for the front path, ladder, loft and stairs."
+  },
+  {
+    "path": "Tools/Vale/Life/market.py",
+    "title": "Market decisions across restarts",
+    "packages": [],
+    "purpose": "Tests how the agent model chooses whether to move a reserve to the mill or grind the stock already there.",
+    "controls": "Run with the shared kernel. Compare -ValeMarket=1 and -ValeMarket=2 via the Market proof group.",
+    "example": "One route follows a visitor delivery. Others reserve seed, respond to a closed road or report a blocked feed.",
+    "limits": "The observer skips between simulation times for tests. These exchanges use local rule-based reasoning."
+  },
+  {
+    "path": "Tools/Vale/Water/suspension.py",
+    "title": "Flecks below the waterline",
+    "packages": [
+      "/Game/Vale/Water"
+    ],
+    "purpose": "Fits underwater flecks of silt and fragments to sheltered volumes. Light scattering and motion depend on depth and runoff.",
+    "controls": "Author Pocket origins, local axes, radii, count and depth range. Run -ValePass=suspension.",
+    "example": "The Mere pocket checks the underside of a specific arch. The Fen volume follows a shallow pool without a ceiling.",
+    "limits": "These are moving details with a local seed. They do not measure transport of suspended solids."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeNight.cpp",
+    "title": "Night sky",
+    "packages": [
+      "/Game/Vale/Climate/M_Sidereal"
+    ],
+    "purpose": "Displays small stellar points above the survey and coordinates their visibility with light and weather.",
+    "controls": "The climate script creates the material. The runtime selects positions and fades points near dawn.",
+    "example": "The same series of stars is visible from Bell Crag and the shore of the Mere.",
+    "limits": "This is a fictional sky. It does not serve as a celestial navigation chart."
+  },
+  {
+    "path": "Tools/Vale/Proof.ps1",
+    "title": "Play and release checks",
+    "packages": [],
+    "purpose": "Runs separate processes, checks the game assertions and compiles a per-case result file.",
+    "controls": "Choose a tag and groups. -Editor uses uncooked data. The default tests the staged Windows preview.",
+    "example": "For multiple releases use a fresh tag for each run. Keep the same tag for the related cases in a suite.",
+    "limits": "Run only one suite at a time. Avoid GPU work during measurement. Review the pictures as well as the assertions."
+  },
+  {
+    "path": "Tools/Vale/Fauna/bake.py",
+    "title": "Skeletal wildlife workshop",
+    "packages": [
+      "/Game/Vale/Fauna/SK_FellEwe",
+      "/Game/Vale/Fauna/SKEL_FellEwe",
+      "/Game/Vale/Fauna/SK_Swift",
+      "/Game/Vale/Fauna/SKEL_Swift",
+      "/Game/Vale/Fauna/T_FibreTwist",
+      "/Game/Vale/Fauna/M_HillCoat",
+      "/Game/Vale/Fauna/M_Quill"
+    ],
+    "purpose": "Builds original skinned animals from measured profiles, bone weights, procedural fibres, vertex paint and three mesh resolutions.",
+    "controls": "Use -Species=ewe or -Species=swift with -RefreshFauna, then run -ReadFauna in a second commandlet. See ValeFaunaBaker for the native writer.",
+    "example": "A quadruped and a flying bird share the skin tools, bone validation, package backup and geometry readback.",
+    "limits": "The two skeletons have different bone layouts and runtime poses. Keep the rig and motion code together when changing a rest pose."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeFlock.cpp",
+    "title": "Grazing and hoof contacts",
+    "packages": [
+      "/Game/Vale/Fauna/SK_FellEwe",
+      "/Game/Vale/Fauna/M_HillCoat"
+    ],
+    "purpose": "Moves mixed-age groups around a home pasture, with grazing, alarm, contact phases and calls.",
+    "controls": "Set pasture name, centre, radii and count in basin.PASTURES. Use -ValeFlock to inspect gait, reach, hoof drift and cost.",
+    "example": "Greenbank holds ten and Shepherds Rest holds seven. The two ranges use the same gait and different ground contacts.",
+    "limits": "Individuals keep their ranges in a session. The world does not store individual animal positions, births or deaths."
+  },
+  {
+    "path": "Tools/Vale/Fauna/flightplan.py",
+    "title": "Swift feeding routes",
+    "packages": [
+      "/Game/Vale/Fauna/SK_Swift",
+      "/Game/Vale/Fauna/M_Quill"
+    ],
+    "purpose": "Fits closed flight paths to the terrain, canopy, insect hosts and water level, then stores Unreal splines in the level.",
+    "controls": "Define a route with bird count, cruise speed in metres per second and points in metres. Run against the matching placement inventory before -ValePass=flight.",
+    "example": "The bell circuit clears the bridge and mill. The Mere circuit follows the old road. The lower fen circuit stays near feeding habitat.",
+    "limits": "Routes need direct inspection after tree or building changes. The airspace test uses the likely corridor and recorded placements."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeSwifts.cpp",
+    "title": "Flight and banking",
+    "packages": [
+      "/Game/Vale/Fauna/SK_Swift",
+      "/Game/Vale/Sound/Animals/S_Swift_1"
+    ],
+    "purpose": "Turns survey splines into moving groups of articulated swifts with bank, wind drift, glides, calls and distance-dependent updates.",
+    "controls": "Edit routes in Fauna/flightplan.py. Use -ValeSwifts to record the moving chase cameras and telemetry.",
+    "example": "Bell, Mere and Fen share the wing stroke and bank response with distinct group sizes and curves.",
+    "limits": "Flight follows designated space. Birds do not simulate individual insect kills."
+  },
+  {
+    "path": "Tools/Vale/Fauna/voices.py",
+    "title": "Livestock and swift calls",
+    "packages": [
+      "/Game/Vale/Sound/Animals/S_Ewe_1",
+      "/Game/Vale/Sound/Animals/S_Lamb_1",
+      "/Game/Vale/Sound/Animals/S_Swift_1"
+    ],
+    "purpose": "Synthesizes local mono sound sources with shaped partials, vowels and timing. ValeWildSound places the sound at the moving animal.",
+    "controls": "Use -AnimalVoices when rebuilding a single species and -RefreshVoices to rewrite the samples. Run Proof.ps1 with the Flock group to record a game mix.",
+    "example": "A calling lamb and an answering ewe use different registers. The higher two-part swift uses the same spatial playback code.",
+    "limits": "The sources are synthesized and varied in pitch. No field recordings are required."
+  },
+  {
+    "path": "Tools/Vale/Hamlet/folds.py",
+    "title": "Sheepfolds and field gates",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Fold_Gate",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Fold_Ridge",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Fold_Breach",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Fold_StoneBasin"
+    ],
+    "purpose": "Fits the stone enclosure, gate bays, walls, openings and drinking troughs to surveyed grassland.",
+    "controls": "Call reserve during landform preparation. Use place with the completed terrain, then verify after reload.",
+    "example": "A lower enclosure near the fields and a smaller upland fold share eleven modules.",
+    "limits": "Use the same home ranges as the grazing controller. Verify clearance at gates after changing the slope."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Botany/pasture.py",
+    "title": "Short pasture growth",
+    "packages": [
+      "/Game/Vale/Biomes/Botany/SM_Vale_DutchClover",
+      "/Game/Vale/Biomes/Botany/SM_Vale_SheepFescue"
+    ],
+    "purpose": "Finds PCG grass hosts and fills the cropped sward with low clover and fescue, checking tips against protected lanes and masonry.",
+    "controls": "Use pasture.install after the biome pass, then pasture.inspect after reload. Pass the same region and asset scope.",
+    "example": "Greenbank and Shepherds Rest use the same recruitment rules across different slope and grazing footprints.",
+    "limits": "The placement reflects grazing habitat. Each mouthful does not remove a blade."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Seasons/foliage.py",
+    "title": "Seasonal broadleaf canopies",
+    "packages": [
+      "/Game/Vale/Biomes/Seasons/MI_HornbeamLeaves",
+      "/Game/Vale/Biomes/Seasons/MI_ElderLeaves",
+      "/Game/Vale/Biomes/Seasons/MI_HornbeamWind",
+      "/Game/Vale/Climate/MPC_Vale"
+    ],
+    "purpose": "Binds weather and the harvest year to the foliage slots on owned biome, assembly and landmark instances.",
+    "controls": "Run after replacing trees. Inspect the material fingerprint and retained_variants after reload. Preserve the ED source materials.",
+    "example": "Hornbeams and elder shrubs retain independent wind motion and colour variation. The two known assembly overrides keep their original leaves.",
+    "limits": "The canopy changes pigment and wetness. It does not shed all its geometry."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLedger.cpp",
+    "title": "Handwritten market ledger",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Ledger"
+    ],
+    "purpose": "Expresses current stock, milling conditions and ford status as fitted chalk strokes in local space.",
+    "controls": "Revise glyphs in ValeLedger.Hand.h. Check layout with Life/ledger.py --draw and image registration with Life/Measure-Ledger.ps1.",
+    "example": "The opening, an extra delivery and a flood share the same lettering and alignment rules.",
+    "limits": "The drawing alphabet serves this English field list. The visual check requires the corresponding fixed camera."
+  },
+  {
+    "path": "Tools/Vale/Water/riffles.py",
+    "title": "Broken water on steep reaches",
+    "packages": [
+      "/Game/Vale/Water/Riffles/"
+    ],
+    "purpose": "Samples measured bed and flow conditions, then places short ribbons of broken water at shallow runs.",
+    "controls": "Use place and inspect with the current Epic Water field. Limit updates to a change rectangle for a river edit.",
+    "example": "Nine sections along rapid reaches use the same treatment with different lengths and gradients.",
+    "limits": "This local surface detail uses a distance limit. The water body remains responsible for support and velocity."
+  },
+  {
+    "path": "Tools/Vale/Water/check_reaches.py",
+    "title": "Connected water survey",
+    "packages": [],
+    "purpose": "Tests for continuous rendered channels and lake mouths from exported WaterInfo depth rather than relying solely on isolated cross sections.",
+    "controls": "Run against a Review.ps1 session with -ValeWaterPixels. Add --lakes for basin connectivity and --surface-only for an aerial run.",
+    "example": "Use the same stations at datum and under a dry gauge. Retain the paired CSV and raw half-float raster.",
+    "limits": "The result describes the rendered grid at that stage and resolution, with separate physical probes for swimming and current."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeWaterRain.cpp",
+    "title": "Rain on water",
+    "packages": [
+      "/Game/Vale/Water/Swim/M_RainContacts"
+    ],
+    "purpose": "Places impact rings and small splash crowns on the water near the player during rainfall.",
+    "controls": "Run the storm sequence to check contacts, cover rejection and decay across a gauge change.",
+    "example": "Open water and sheltered water below a bridge use the same surface height and different visibility results.",
+    "limits": "An active patch around the listener limits instance count. Distant droplets do not receive individual impacts."
+  },
+  {
+    "path": "Tools/Vale/stonecraft.py",
+    "title": "Vaults and quarry courses",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Watch",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Ruin",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Crossing_Bell"
+    ],
+    "purpose": "Fit irregular masonry, roof slates and interior timbers around a traversable surface.",
+    "controls": "Keep the portal width and rise in metres. Choose the vault radius, thickness, bed profile and number of sectors. Update material_usage.py when promoting another opaque finish to Nanite.",
+    "example": "Bell Bridge follows a cambered road. The standing watch and the drowned watch use different course counts, wear and openings.",
+    "limits": "Check the core and its caps in collision. Run Terrain, Belfry and the underwater lenses after editing stonework."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeSignals.cpp",
+    "title": "Tower, flood signal and survey marks",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Bronze",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Pull",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Vane",
+      "/Game/Vale/Hamlet/Meshes/SM_WF_Signal_Cairn"
+    ],
+    "purpose": "Ring the bell by hand and from the valley clock, raise alarms, read physical gauges and identify heritage sites.",
+    "controls": "Bind named signal actors in memorials.py. Set the bell pivot above the rope and match the lever radius in both the authoring kit and the animation.",
+    "example": "Press E in the standing tower. At the two summit markers, the same interaction identifies different watersheds.",
+    "limits": "Analytic damped motion and distance checks. The weather vane follows the same horizontal vector as the rain."
+  },
+  {
+    "path": "Tools/Vale/Biomes/moor.py",
+    "title": "Upland heath and sheltered bracken",
+    "packages": [
+      "/Game/Vale/Biomes/Botany/SM_Vale_Heath_A",
+      "/Game/Vale/Biomes/Botany/SM_Vale_Heath_B",
+      "/Game/Vale/Biomes/Botany/SM_Vale_Bracken",
+      "/Game/Vale/Biomes/Aster/T_Vale_Moor"
+    ],
+    "purpose": "Use wind, substrate, aspect and altitude to place ground flora in pockets and soften the material edge around each patch.",
+    "controls": "Pass the existing Hillside survey to Moorland and apply the surface weight after the original sheltered cover. Enable moor.apply for the PCG Biome input.",
+    "example": "Windward shoulders above the tarn favour short woody heath. Sheltered lower slopes carry broader fronds.",
+    "limits": "Three mesh detail levels, no collision. The default end distances are 485 m for heath and 180 m for bracken."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Botany/yard.py",
+    "title": "Occupation around the yard edge",
+    "packages": [
+      "/Game/Vale/Biomes/Botany/SM_Vale_DutchClover",
+      "/Game/Vale/Biomes/Botany/SM_Vale_SheepFescue",
+      "/Game/Vale/Biomes/Botany/SM_Vale_FineBent",
+      "/Game/Vale/Biomes/Botany/SM_Vale_Woodrush"
+    ],
+    "purpose": "Fit small garden, verge and gate patches after the yards and paths have reserved clearance.",
+    "controls": "Call placement after the buildings. Check clearance against the footpaths, boundaries and animated plant footprint.",
+    "example": "Reed House has a green edge beside the wall. The watch and bridge grow smaller clumps beside the stonework.",
+    "limits": "Authoring-time instances. Individual tufts are culled within 28 m."
+  },
+  {
+    "path": "Tools/Vale/Water/deposits.py",
+    "title": "Submerged stone and silt",
+    "packages": [
+      "/Game/Vale/Water/Deposits/T_Mere_004b7b8cf3fe3d94",
+      "/Game/Vale/Water/Deposits/M_MereRock_e1a5a20f0aa0e373",
+      "/Game/Vale/Water/Deposits/M_MereGneiss_e19b6922febadc7e"
+    ],
+    "purpose": "Blend irregular film, mineral marks and bed mud onto the original rock and gneiss shaders of submerged masonry.",
+    "controls": "Survey the actual bed in world coordinates after placing the bridge and presshouse. Override only the supported stone slots. The atlas and material names track their input hashes.",
+    "example": "The long crossing and the face of the perry mill span different depths while retaining the same high-water mark.",
+    "limits": "No new collision surfaces. Current survey covers a 128 m square. Additional sites need a local atlas."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeOccupation.cpp",
+    "title": "Occupation poses and attention",
+    "packages": [
+      "/Game/Vale/Hamlet/Residents/SM_WF_Resident_Oats",
+      "/Game/Vale/Hamlet/Residents/SM_WF_Resident_Riddle",
+      "/Game/Vale/Hamlet/Residents/SM_WF_Resident_SoundingStaff",
+      "/Game/Vale/Hamlet/Residents/SM_WF_Resident_Coverlet"
+    ],
+    "purpose": "Attach work tools to the original resident rigs and adjust gaze, hand contact and pace according to the current task.",
+    "controls": "Choose the work state, approach point and actor-specific grip. Run Workers to see both scheduled work and rest.",
+    "example": "Iona binds grain, Tom handles a sieve and Nell reads the scale. The poses yield to conversation and delivery.",
+    "limits": "Authored for three residents. Check camera alignment, hand reach and foot contacts again with another rig."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLayers.cpp",
+    "title": "Vegetation cost by layer",
+    "packages": [],
+    "purpose": "Measure scene changes at a fixed camera with an unchanged population and time of day.",
+    "controls": "Run Proof.ps1 with Layers or Boughs, or supply -ValeShelter=5 for a specific site. Read the resulting Layers.json and paired screenshots.",
+    "example": "Compare the full forest to a control without the canopy, then isolate distance, deformation, lighting or shadow changes for the same trees.",
+    "limits": "The paired differences include occlusion, lighting and noise. They do not add up to a total. Use a staged game for performance decisions."
+  },
+  {
+    "path": "Tools/Vale/Measure-Ford.ps1",
+    "title": "Daylight at the ford",
+    "packages": [],
+    "purpose": "Meter the paths, river and hillside separately through a full storm using the real game captures.",
+    "controls": "Pass one or more weather session labels. The Verify switch checks the heavy-rain views for lost detail and excessive blue tint.",
+    "example": "Compare the rising river at 14:03 with the clear and receding stages at the same lens.",
+    "limits": "Relative eight-bit display values on the fixed 16:9 composition. Review the actual images alongside these readings."
+  },
+  {
+    "path": "Tools/Vale/scarps.py",
+    "title": "Gorges, road cuts and broken outcrops",
+    "packages": [
+      "/Game/Vale/Regions/L_AsterVale",
+      "/Game/Megascans/3D_Assets/HugeNordicCoastalCliff",
+      "/Game/Megascans/3D_Assets/NordicBoulder"
+    ],
+    "purpose": "Dress steep river walls with rock keyed into a measured slope. Add outcrops to the uphill verge of mountain paths and stagger the joints where a tilted sheet would look flat from below.",
+    "controls": "RIVERS selects the live water names. The sampled rise sets spacing and the number of pieces. Clearances, stand-off, dip and the named Sentry spur are in scarps.py. Keep the existing water stations and route reserve available.",
+    "example": "In Greywash the cut has space for several rows. The Snowmelt ravine supports shorter faces. Lower meadow reaches fail the minimum rise automatically. Run scarps.py against the current Aster survey and check -ValeScenery -SurveyGorge after assembly.",
+    "limits": "These are solid instances. The offline fit checks bases, road clearance and the channel. Test walking and visibility after changes. Recheck all slot overrides when swapping scans."
+  },
+  {
+    "path": "Tools/Vale/Headwaters/gneiss.py",
+    "title": "Jointed boulders and rock shelters",
+    "packages": [
+      "/Game/Vale/Headwaters",
+      "/Game/Megascans/3D_Assets/BeachCliff",
+      "/Game/Megascans/3D_Assets/IcelandicQuarryRock"
+    ],
+    "purpose": "Eight angular, closed rocks with buried undersides, cleavages, quartz seams and local staining. Build a cave out of separate blocks that the player can view from below.",
+    "controls": "Shape and sampling live in gneiss.py. Mineral.py uses world projections and vertex colour, with one material instance per river. Use Headwaters/bake.py and reopen with -ReadOnlyCleft. The explicit -RefreshCleft and -RefreshGneiss switches rebuild geometry and material separately.",
+    "example": "A shorter lip uses the same rocks as a taller spill. In Greywash the roof spans a narrow stream. At Snowmelt two slabs overhang the head of a channel open to the sky.",
+    "limits": "The reference bounds are one metre per half axis. Recheck contact, material response and Nanite fallback collision after any change of scale."
+  },
+  {
+    "path": "Tools/Vale/Headwaters/jumble.py",
+    "title": "Springs beneath a rockfall",
+    "packages": [
+      "/Game/Vale/Headwaters",
+      "/Game/Vale/Water"
+    ],
+    "purpose": "Fit back walls, sills and fractures to the actual Epic Water source and span a passage above the flowing bed.",
+    "controls": "Adjust the aperture, arch and shoulder recipes in the local spring frame. The U axis runs downstream and V points to river right. Section.py checks support, headroom and the covered start of the sheets. Assemble with -ValePass=cleft after ground and exclusion changes have been baked.",
+    "example": "Greywash has a winding, open-sided chamber and a separate chockstone downstream. The same template has a taller outflow at Snowmelt.",
+    "limits": "This builds a talus passage over existing terrain. It leaves the Landscape intact. Check the right ledge and the actual in-game roof after moving the water."
+  },
+  {
+    "path": "Tools/Vale/Water/springs.py",
+    "title": "Short falling sheets at headwaters",
+    "packages": [
+      "/Game/Vale/Water",
+      "/Game/Vale/Headwaters"
+    ],
+    "purpose": "Seat a segmented jet in the fracture of a jointed block. Each falling filament takes its own travel time from the drop to the native receiving surface.",
+    "controls": "Set the lip distance, height, impact distance, width and aperture in PROFILES. Both geology and water consume that socket. The first reach must descend and have positive depth and speed.",
+    "example": "A 72 cm outlet at Greywash breaks over a 1.04 m drop. Snowmelt fans out across 1.28 m and falls about 1.69 m.",
+    "limits": "The trajectories and impact contacts are analytical. They do not model an underground aquifer. Repeat the dry and peak-gauge tests after changing the carrier stream."
+  },
+  {
+    "path": "Tools/Vale/Headwaters/boarding.py",
+    "title": "Plank path over a fallen spruce",
+    "packages": [
+      "/Game/Vale/Hamlet/Meshes/SM_WF_KnottedPine",
+      "/Game/PCG/Assets/Meshes/SM_FallenSpruce_01",
+      "/Game/Vale/Biomes/Botany/SM_Vale_Bracket"
+    ],
+    "purpose": "Carry the log’s attached bracket fungi across to a new use as the support for a split-plank footway. The curved rope follows the stakes and straps wrap the trunk.",
+    "controls": "Set the surveyed span and approach in pilgrim.py. The grade follows an Epic Water station, with a deck 56.1 cm above ordinary stage. Use -RefreshBoards to update the mesh.",
+    "example": "This small forest crossing reuses the village woodworking kit and the parent and child coordinates of the windthrow assembly. The off-track walking survey follows the narrow bank to the head.",
+    "limits": "The trunk and fungi are visual. The upper boards, fittings and rail provide collision. A major change in river position or width needs a new seat and fresh tests."
+  },
+  {
+    "path": "Tools/Vale/Headwaters/echo.py",
+    "title": "Water and footsteps under stone",
+    "packages": [
+      "/Game/Vale/Sound/SUB_Greywash",
+      "/Game/Vale/Sound/FX_FaultReturn",
+      "/Game/Vale/Sound/S_ValeThread",
+      "/Game/Audio/Effects/Reverb_Convolution_FullCave",
+      "/Game/Audio/Effects/IRs/IR_B7_AmbCaveShort_TS_IR"
+    ],
+    "purpose": "Combine falling-water beds and a quiet drip track with the short cave impulse from Electric Dreams. The return is separate from the direct mix.",
+    "controls": "Five sky rays above the listener vary the send to SUB_Greywash. The sound of rain softens indoors. The outdoor Soundscape returns as the listener clears the rockfall.",
+    "example": "-Group Chamber captures the crossing, a clear stretch, the inner source, its isolated return and the walk back outside. The same spatial beds can serve open falls.",
+    "limits": "This is a measured acoustic response from the sample. The local geometry controls the mix and does not solve wave propagation."
+  },
+  {
+    "path": "Tools/Vale/Biomes/Botany/turf.py",
+    "title": "Ground colour beneath real grass",
+    "packages": [
+      "/Game/Vale/Materials/T_AsterTurf",
+      "/Game/Vale/Materials/M_Watershed",
+      "/Game/Vale/Materials/MI_AsterGround"
+    ],
+    "purpose": "Stamp traced root coverage into a ground texture. The filter fills patch silhouettes beyond the last visible blades, leaving roads and wheel marks readable.",
+    "controls": "The survey stores standing grass, cropped regrowth and fine root variation. Set Turf strength in the regional material instance. The texture stores a summary, dimensions and digest for readback from a clean checkout.",
+    "example": "The main map binds the regional image. A separate copy of the ground instance in the Low Water study carries the edited stamps. Recompute the digest from the full PCG pass to prove it matches the local pass.",
+    "limits": "Regenerate after changing plant transforms, the assembly palette or the size of the survey grid. Coverage is baked, with weather and contact applied at runtime."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeShelter.cpp",
+    "title": "Wind-driven rain at doors and eaves",
+    "packages": [
+      "/Game/Vale/Climate/M_Rain"
+    ],
+    "purpose": "Stop each nearby streak at the roof, slope or branch that blocks its path while leaving open rain visible through windows and along the streets.",
+    "controls": "A rolling grid stores heights along the falling direction. It refreshes near the eye first. The underwater check remains separate. -RoofAudit counts sheltered drops, local exposure, trace budget and CPU time.",
+    "example": "Compare the view through the mill doorway with daylight gaps at Greywash and an open crossing during a storm.",
+    "limits": "The estimate samples static blocking surfaces at 96 cm intervals and favours shelter near edges. The water simulation handles individual surface impacts separately."
+  }
+]

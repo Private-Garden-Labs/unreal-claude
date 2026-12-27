@@ -2,7 +2,7 @@
 from pathlib import Path
 import unreal as u
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'PostOffice'
-for i in range(4):
+for i in range(1 if '-CatchmentOnly' in u.SystemLibrary.get_command_line() else 4):
     name=f'T_Atlas{i}'
     task=u.AssetImportTask()
     task.filename=str(folder/f'Atlas{i}.png')

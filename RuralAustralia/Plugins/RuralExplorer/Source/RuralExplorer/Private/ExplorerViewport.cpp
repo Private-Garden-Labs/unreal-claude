@@ -1,8 +1,9 @@
 #include "ExplorerViewport.h"
-#include "PostOfficeDemo.h"
-#include "AgentHeadquarters.h"
-#include "VillageDemo.h"
+#include "ExplorerFeedback.h"
+#include "ValeWorld.h"
+#include "AudioDevice.h"
 #include "DistrictBikes.h"
+#include "DistrictSwim.h"
 #include "InputKeyEventArgs.h"
 
 #include "Camera/CameraTypes.h"
@@ -27,6 +28,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Modules/ModuleManager.h"
 #include "Widgets/SWidget.h"
+#include "Widgets/SWindow.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, RuralExplorer)
 DEFINE_LOG_CATEGORY_STATIC(LogExplorer, Log, All);
@@ -36,7 +38,15 @@ namespace Explorer
 #if PLATFORM_WINDOWS
     constexpr float Scales[] = {100.f, 50.f, 58.f, 66.667f, 100.f};
 #endif
-    constexpr const TCHAR* District=TEXT("RuralAustralia_Example_01");
+    constexpr const TCHAR* Region=TEXT("L_AsterVale");
+    static bool IsRegion(const UObject* Object)
+    {
+        const auto Name=UGameplayStatics::GetCurrentLevelName(Object);
+#if !UE_BUILD_SHIPPING
+        if (Name==TEXT("L_LowWaterStudy") && FParse::Param(FCommandLine::Get(),TEXT("ValeReaches"))) return true;
+#endif
+        return Name==Region;
+    }
     // Same order as GM_Sandbox.VisualOverrides_Soft. Eye heights are in cm.
     struct FPreset { const TCHAR* Path; FName BodyName; float EyeHeight; };
     const FPreset Presets[] = {
@@ -45,9 +55,8 @@ namespace Explorer
         {TEXT("/Game/Blueprints/RetargetedCharacters/BP_Echo.BP_Echo_C"),TEXT("EchoBody"),157.f}
     };
     TSharedRef<SWidget> MakeCounter(UExplorerViewport* Client);
-    TSharedRef<SWidget> MakeAgentPanel(UExplorerViewport* Client);
-    TSharedRef<SWidget> MakeAgentPrompt(UExplorerViewport* Client,int32 Id);
     TSharedRef<SWidget> MakeStationHint(UExplorerViewport* Client);
+    TSharedRef<SWidget> MakeMiniMap(UExplorerViewport* Client);
     TSharedRef<SWidget> MakePanel(UExplorerViewport* Client);
 }
 
@@ -64,6 +73,19 @@ void UExplorerLocalPlayer::GetViewPoint(FMinimalViewInfo& View) const
         View.FOV = View.DesiredFOV = 104.f;
         View.Rotation.Roll = 0;
     }
+    else if (Client && Character && PC->GetViewTarget()==Character &&
+             Explorer::IsRegion(Character))
+    {
+        // Keep the sample camera rig and its shoulder side. Extend its clear
+        // boom for exploration. In tight interiors it retains its close frame.
+        const FVector Desired=View.Location-View.Rotation.Vector()*123.+FVector(0,0,31.);
+        FHitResult Hit;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(ValeBoom),false,Character);
+        if (Character->GetWorld()->SweepSingleByChannel(Hit,View.Location,Desired,FQuat::Identity,
+                ECC_Camera,FCollisionShape::MakeSphere(13.f),Params))
+            View.Location=FMath::Lerp(View.Location,Desired,FMath::Max(0.f,Hit.Time-.035f));
+        else View.Location=Desired;
+    }
     if(Client)Client->ReadingView(View);
 }
 
@@ -71,24 +93,22 @@ void UExplorerViewport::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     auto* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-    if (!PC || !PC->GetPawn()) return;
+    if (!PC || !PC->GetPawn()) { ReleaseControls(); return; }
+    if(!Feedback)Feedback=MakeShared<FExplorerFeedback>();
     if (DemoWorld.Get()!=GetWorld())
     {
-        Headquarters.Reset();
+        CloseConversation();
+        Valley.Reset();
         Bikes.Reset();
-        Reading.Reset();
-        ReadingAvatar.Reset();
+        Swimming.Reset();
         DemoWorld = GetWorld();
-        const FString Level=UGameplayStatics::GetCurrentLevelName(this);
         AtlasTexture=nullptr;
-        if (Level==Explorer::District)
+        if (Explorer::IsRegion(this))
         {
-            AtlasTexture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/RuralMenu/T_Atlas0.T_Atlas0"));
-            Headquarters=AAgentHeadquarters::Start(GetWorld());
-            AVillageDemo::Start(GetWorld());
-            if(Headquarters.IsValid())
-                AVillageDemo::BindProject(GetWorld(),Headquarters->Project().Name,Headquarters->Project().Services);
+            AtlasTexture=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Vale/Travel/T_AsterSurvey.T_AsterSurvey"));
+            Valley=GetWorld()->SpawnActor<AValeWorld>();
             Bikes=GetWorld()->SpawnActor<ADistrictBikes>();
+            Swimming=GetWorld()->SpawnActor<ADistrictSwim>();
         }
     }
     if (!bReady)
@@ -99,10 +119,21 @@ void UExplorerViewport::Tick(float DeltaSeconds)
         if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("DDCvar.VisualOverride")))
             CVar->Set(SelectedCharacter, ECVF_SetByConsole);
         GConfig->GetBool(Explorer::Section, TEXT("ShowFPS"), bShowCounter, GGameUserSettingsIni);
+        GConfig->GetBool(Explorer::Section, TEXT("MiniMap"), bMiniMap, GGameUserSettingsIni);
+        GConfig->GetFloat(Explorer::Section, TEXT("MiniMapScale"), InsetScale, GGameUserSettingsIni);
+        GConfig->GetFloat(Explorer::Section, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
+        InsetScale=FMath::Clamp(InsetScale,.8f,1.25f);
+        Volume=FMath::Clamp(Volume,0.f,1.f);
+        if(FAudioDeviceHandle Audio=GetWorld()->GetAudioDevice())Audio->SetTransientPrimaryVolume(Volume);
         AddViewportWidgetContent(Explorer::MakeStationHint(this), 100);
+        AddViewportWidgetContent(Explorer::MakeMiniMap(this), 98);
         FPSWidget = Explorer::MakeCounter(this);
         AddViewportWidgetContent(FPSWidget.ToSharedRef(), 1100);
         UE_LOG(LogExplorer, Display, TEXT("Startup character %d, FPS counter %d, limit %d"), SelectedCharacter, bShowCounter, FrameLimit());
+        if (const TSharedPtr<SWindow> GameWindow=GetWindow())
+        {
+            UE_LOG(LogExplorer, Display, TEXT("Game window title [%s]"), *GameWindow->GetTitle().ToString().TrimStartAndEnd());
+        }
 #if PLATFORM_MAC
         RuralMetalFX::Initialize();
 #elif PLATFORM_WINDOWS
@@ -119,71 +150,46 @@ void UExplorerViewport::Tick(float DeltaSeconds)
         for (auto Size : DisplayModes)
             UE_LOG(LogExplorer, Display, TEXT("Display choice %dx%d"), Size.X, Size.Y);
     }
-    if(Headquarters.IsValid())Headquarters->Poll();
+    if(PausePanel || !Viewport || !Viewport->HasFocus())ReleaseControls();
+    else
+    {
+        Feedback->Tick(PC, DeltaSeconds, Bikes.Get(), false, Valley.IsValid()?Valley->Notice():FString());
+        Observe=FMath::FInterpConstantTo(Observe,bObserve && (!Bikes.IsValid() || !Bikes->Riding())?1.f:0.f,
+                                         DeltaSeconds,3.8f);
+    }
     SampleFPS();
     if (PlayerPawn.Get() != PC->GetPawn() || !Avatar.IsValid() ||
         (VisualSlot.IsValid() && VisualSlot->GetChildActor() != Avatar.Get()))
         UpdateAvatar(PC);
+    if(Swimming.IsValid())Swimming->Watch(PC,Body.Get(),Bikes.IsValid() && Bikes->Riding());
+    if(Valley.IsValid()) Valley->Footsteps(DeltaSeconds,!PausePanel && (!Bikes.IsValid() || !Bikes->Riding())
+        && (!Swimming.IsValid() || !Swimming->Active()));
 #if !UE_BUILD_SHIPPING
-    static const bool bCheck = FParse::Param(FCommandLine::Get(),TEXT("ExplorerCheck"));
-    if (bCheck) CheckExplorerInput(DeltaSeconds,PC);
-    static const bool bVillageCheck=FParse::Param(FCommandLine::Get(),TEXT("VillageCheck")) || FParse::Param(FCommandLine::Get(),TEXT("DistrictCheck")) ||
-        FParse::Param(FCommandLine::Get(),TEXT("DistrictWalk")) || FParse::Param(FCommandLine::Get(),TEXT("WorkspaceCheck")) ||
-        FParse::Param(FCommandLine::Get(),TEXT("AgentCheck")) || FParse::Param(FCommandLine::Get(),TEXT("CourierCheck")) ||
-        FParse::Param(FCommandLine::Get(),TEXT("BikeCheck"));
-    if(bVillageCheck)CheckVillages(DeltaSeconds,PC);
-    static const bool Live=FParse::Param(FCommandLine::Get(),TEXT("LiveAgentCheck"));
-    if(Live)CheckLiveAgents(PC);
+    CheckVale(DeltaSeconds,PC);
 #endif
 }
 
-#if !UE_BUILD_SHIPPING
-// Standalone regression test. Exercises the packaged viewport and player input stack.
-void UExplorerViewport::CheckExplorerInput(float DeltaSeconds,APlayerController* PC)
+void UExplorerViewport::SetMiniMap(bool bEnabled)
 {
-    static float Time = 0;
-    static int32 Step = 0;
-    Time += DeltaSeconds;
-    auto Key = [&](FKey K,EInputEvent E=IE_Pressed)
-    {
-        InputKey(FInputKeyEventArgs(Viewport,FInputDeviceId::CreateFromInternalId(0),K,E,
-            E==IE_Released ? 0.f:1.f,false,FPlatformTime::Cycles64()));
-    };
-    auto Speed = [&]()
-    {
-        UE_LOG(LogExplorer,Display,TEXT("Gait on %s at step %d = %.1f cm/s"),
-            *UGameplayStatics::GetCurrentLevelName(this),Step,PC->GetPawn()->GetVelocity().Size2D());
-    };
-    if(Time<1.6f)return;
-    switch(Step)
-    {
-    case 0:
-        if(Headquarters.IsValid())
-        {
-            PC->GetPawn()->SetActorLocationAndRotation(FVector(0,0,510),FRotator(0,-90,0),false,nullptr,ETeleportType::TeleportPhysics);
-            PC->SetControlRotation(FRotator(0,-90,0));
-        }
-        break;
-    case 1: Key(EKeys::W); break;
-    case 2: Speed(); Key(EKeys::LeftShift); break;
-    case 3: Speed(); Key(EKeys::LeftShift,IE_Released); break;
-    case 4: Speed(); Key(EKeys::W,IE_Released); Key(EKeys::V); break;
-    case 5: Key(EKeys::Escape); break;
-    case 6: Key(EKeys::V); PC->ConsoleCommand(TEXT("Shot SHOWUI"),true); break;
-    case 7: Key(EKeys::Escape); break;
-    case 8: Key(EKeys::One); break;
-    case 9:
-        UE_LOG(LogExplorer,Display,TEXT("Key one reached %s, paused %d, first person %d"),
-            *UGameplayStatics::GetCurrentLevelName(this),UGameplayStatics::IsGamePaused(this),bFirstPerson);
-        if(UGameplayStatics::GetCurrentLevelName(this)!=Explorer::District ||
-           !FParse::Param(FCommandLine::Get(),TEXT("PostOfficeCheck"))) QuitGame();
-        break;
-    default:return;
-    }
-    ++Step;
-    Time=0;
+    bMiniMap=bEnabled;
+    GConfig->SetBool(Explorer::Section,TEXT("MiniMap"),bMiniMap,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
 }
-#endif
+
+void UExplorerViewport::SetMiniMapScale(float Scale)
+{
+    InsetScale=FMath::Clamp(Scale,.8f,1.25f);
+    GConfig->SetFloat(Explorer::Section,TEXT("MiniMapScale"),InsetScale,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+void UExplorerViewport::SetMasterVolume(float InVolume)
+{
+    Volume=FMath::Clamp(InVolume,0.f,1.f);
+    if(FAudioDeviceHandle Audio=GetWorld()->GetAudioDevice())Audio->SetTransientPrimaryVolume(Volume);
+    GConfig->SetFloat(Explorer::Section,TEXT("MasterVolume"),Volume,GGameUserSettingsIni);
+    GConfig->Flush(false,GGameUserSettingsIni);
+}
 
 void UExplorerViewport::UpdateAvatar(APlayerController* PC)
 {
@@ -224,8 +230,20 @@ void UExplorerViewport::SetCameraVisibility(APlayerController* PC)
     // grooming are separate components. Never hide the torso or limbs.
     if (ActiveCharacter != 1)
     {
-        if (bFirstPerson) Body->HideBoneByName(TEXT("head"), PBO_None);
-        else if (Body->IsBoneHiddenByName(TEXT("head"))) Body->UnHideBoneByName(TEXT("head"));
+        const FName Head(TEXT("head"));
+        if (Body->IsBoneHiddenByName(Head)!=bFirstPerson)
+        {
+            if (bFirstPerson) Body->HideBoneByName(Head, PBO_None);
+            else Body->UnHideBoneByName(Head);
+            // A paused world has no animation tick to swap the editable
+            // bone visibility buffer. Evaluate this pose without advancing
+            // the sample's animation time, including on the way back out.
+            if (UGameplayStatics::IsGamePaused(this))
+            {
+                Body->RefreshBoneTransforms();
+                Body->MarkRenderDynamicDataDirty();
+            }
+        }
     }
     if (!bFirstPerson) return;
     TInlineComponentArray<UPrimitiveComponent*> Parts(Avatar.Get());
@@ -271,6 +289,7 @@ FVector UExplorerViewport::EyePosition(const ACharacter* Character, const FRotat
 
 void UExplorerViewport::ExplorerCharacter(int32 Index)
 {
+    if(Swimming.IsValid() && Swimming->Active())return;
     if ((Bikes.IsValid() && Bikes->Riding()) || !bReady || Index < 0 || Index >= UE_ARRAY_COUNT(Explorer::Presets) || SelectedCharacter == Index) return;
     SelectedCharacter = Index;
     if (auto* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("DDCvar.VisualOverride")))
@@ -326,7 +345,6 @@ void UExplorerViewport::SampleFPS()
 
 void UExplorerViewport::ExplorerCamera()
 {
-    EndReading();
     auto* PC = GetWorld()->GetFirstPlayerController();
     if (!PC || !PC->GetPawn()) return;
     bFirstPerson = !bFirstPerson;
@@ -431,186 +449,86 @@ void UExplorerViewport::ExplorerDLSS(int32 Choice)
 
 bool UExplorerViewport::ReadingView(FMinimalViewInfo& View) const
 {
-    if(Bikes.IsValid() && Bikes->RideView(View,bFirstPerson))return true;
-    if(!Reading.IsValid() || !Viewport)return false;
-    const auto Size=Viewport->GetSizeXY();
-    Reading->ReadingView(View,double(Size.X)/FMath::Max(1,Size.Y));
-    return true;
-}
-
-bool UExplorerViewport::BeginReading()
-{
-    auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
-    bool Web=false;
-    if(!Headquarters.IsValid())return false;
-    auto* Session=Headquarters->Target(PC,Web);
-    if(!Session)return false;
-    Reading=Session;
-    PC->FlushPressedKeys();
-    PC->SetIgnoreLookInput(true);
-    PC->SetIgnoreMoveInput(true);
-    if(auto* Person=Cast<ACharacter>(PC->GetPawn()))
-        Person->GetCharacterMovement()->StopMovementImmediately();
-    if(Avatar.IsValid() && !PC->HiddenActors.Contains(Avatar.Get()))
+#if !UE_BUILD_SHIPPING
+    if(SurveyCamera.IsSet())
     {
-        ReadingAvatar=Avatar;
-        PC->HiddenActors.Add(ReadingAvatar.Get());
+        View.Location=SurveyCamera->GetTranslation();
+        View.Rotation=SurveyCamera->Rotator();
+        View.FOV=View.DesiredFOV=SurveyFOV;
+        return true;
     }
-    Session->Read(true,Web);
-    if(PC->PlayerCameraManager)PC->PlayerCameraManager->SetGameCameraCutThisFrame();
-    return true;
-}
-
-void UExplorerViewport::EndReading()
-{
-    if(!Reading.IsValid())return;
-    Reading->Read(false);
-    Reading.Reset();
-    auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
-    if(PC)
+#endif
+    if(Swimming.IsValid() && Swimming->Framing())
     {
-        PC->SetIgnoreLookInput(false);
-        PC->SetIgnoreMoveInput(false);
-        if(ReadingAvatar.IsValid())PC->HiddenActors.Remove(ReadingAvatar.Get());
-        if(PC->PlayerCameraManager)PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        Swimming->WaterView(View,bFirstPerson);
+        return true;
     }
-    ReadingAvatar.Reset();
+    const bool Ride=Bikes.IsValid() && Bikes->RideView(View,bFirstPerson);
+    if(Ride)return true;
+    if(Observe>0)
+    {
+        // Change the lens without pushing the camera through a wall.
+        View.FOV=View.DesiredFOV=View.FOV*FMath::Lerp(1.f,.67f,FMath::SmoothStep(0.f,1.f,Observe));
+        return true;
+    }
+    return false;
 }
 
 FText UExplorerViewport::StationHint() const
 {
-    if(!Headquarters.IsValid() || PausePanel)return FText::GetEmpty();
-    if(!Headquarters->Notice().IsEmpty())return FText::FromString(Headquarters->Notice());
-    if(Reading.IsValid())return FText::FromString(TEXT("F / A   Message     /     Wheel   Scroll     /     Click   Unlock"));
+    if(PausePanel || Conversing())return FText::GetEmpty();
+    if(Feedback && !Feedback->Status().IsEmpty())return Feedback->Status();
     const auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
     if(!PC)return FText::GetEmpty();
+    if(Swimming.IsValid() && Swimming->Active())return Swimming->Hint();
     if(Bikes.IsValid())
     {
         const FText Route=Bikes->Hint(PC->GetPawn());
-        if(!Route.IsEmpty())return Route;
+        if(Bikes->Riding() || !Route.IsEmpty())return Route;
     }
-    if(!Headquarters->AtHeadquarters(PC->GetPawn()))return FText::GetEmpty();
-    const FString Location=Headquarters->Floor()?FString::Printf(TEXT("B%d     /     1   Ground floor     /     "),Headquarters->Floor()):TEXT("");
-    return FText::FromString(Location+TEXT("E / X   Agents     /     Click / LT   Focus     /     F   Message"));
-}
-
-AAgentHeadquarters* UExplorerViewport::Office() const
-{
-    return Headquarters.Get();
-}
-
-void UExplorerViewport::OpenAgents()
-{
-    auto* PC=GetWorld()?GetWorld()->GetFirstPlayerController():nullptr;
-    if(PC && Headquarters.IsValid() && Headquarters->AtHeadquarters(PC->GetPawn()))
-        OpenMenu(false,true);
-}
-
-void UExplorerViewport::ControlRoom()
-{
-    CloseMenu();
-    if(Headquarters.IsValid())Headquarters->ControlRoom(GetWorld()->GetFirstPlayerController());
-}
-
-void UExplorerViewport::SelectProject(int32 Index)
-{
-    if(!Headquarters.IsValid())return;
-    EndReading();
-    Headquarters->Select(Index);
-    if(PausePanel)OpenMenu(bMapExpanded);
-}
-
-void UExplorerViewport::CycleProject()
-{
-    if(Headquarters.IsValid())
-        SelectProject((Headquarters->Current()+1)%Headquarters->Choices().Num());
-}
-
-void UExplorerViewport::PromptSession(int32 Id)
-{
-    if(Headquarters.IsValid() && Headquarters->Find(Id))OpenMenu(false,false,Id);
-}
-
-void UExplorerViewport::SpawnSession(int32 Provider)
-{
-    if(!Headquarters.IsValid() || Provider<0 || Provider>2)return;
-    VisitSession(Headquarters->Recruit(static_cast<EAgentProvider>(Provider)));
-}
-
-void UExplorerViewport::VisitSession(int32 Id)
-{
-    CloseMenu();
-    if(Headquarters.IsValid())Headquarters->Visit(Id,GetWorld()->GetFirstPlayerController());
-}
-
-void UExplorerViewport::DismissSession(int32 Id)
-{
-    CloseMenu();
-    if(!Headquarters.IsValid())return;
-    Headquarters->Dismiss(Id);
-    if(Headquarters->Roster().IsEmpty() && Headquarters->Floor())ExplorerMap(1);
+    return Valley.IsValid()?Valley->Hint():FText::GetEmpty();
 }
 
 bool UExplorerViewport::InputAxis(const FInputKeyEventArgs& Args)
 {
-    // Slate emits both a scroll key and an axis pulse for each wheel notch.
-    if(Reading.IsValid() && (Args.Key==EKeys::MouseWheelAxis || Args.Key==EKeys::MouseX || Args.Key==EKeys::MouseY))return true;
+    if(Feedback && Args.Key.IsGamepadKey() && FMath::Abs(Args.AmountDepressed)>.22f)Feedback->NewDevice(true);
     return Super::InputAxis(Args);
 }
 
 bool UExplorerViewport::InputKey(const FInputKeyEventArgs& Args)
 {
+    if(Conversing())return true;
+    if(Feedback && Args.Event==IE_Pressed)Feedback->NewDevice(Args.Key.IsGamepadKey());
+    if(!PausePanel && (Args.Key==EKeys::RightMouseButton || Args.Key==EKeys::Gamepad_RightShoulder) &&
+       (!Bikes.IsValid() || !Bikes->Riding()))
+    {
+        bObserve=Args.Event!=IE_Released;
+        return true;
+    }
+    if(Args.Event==IE_Released && (Args.Key==EKeys::RightMouseButton || Args.Key==EKeys::Gamepad_RightShoulder))bObserve=false;
     if (Args.Event == IE_Pressed)
     {
         const FKey K=Args.Key;
-        const bool Click=K==EKeys::LeftMouseButton || K==EKeys::Gamepad_LeftTrigger;
-        if(!PausePanel && Headquarters.IsValid() && (!Bikes.IsValid() || !Bikes->Riding()) &&
-           (K==EKeys::F || K==EKeys::Enter || K==EKeys::Gamepad_FaceButton_Bottom))
+        if(K==EKeys::F9 && Feedback){Feedback->CycleStrength();return true;}
+        if(!PausePanel && (!Swimming.IsValid() || !Swimming->Active()))
         {
-            auto* PC=GetWorld()->GetFirstPlayerController();
-            bool Web=false;
-            auto* Station=Reading.IsValid()?Reading.Get():Headquarters->Target(PC,Web);
-            if(Station && (Reading.IsValid() || K!=EKeys::Gamepad_FaceButton_Bottom))
-            {
-                PromptSession(Station->AgentId());
-                return true;
-            }
-            const auto Context=AVillageDemo::DiagnosticContext(PC);
-            if(!Context.IsEmpty())
-            {
-                auto* Existing=Headquarters->Roster().FindByPredicate([&](const auto& Agent){return Agent->Context==Context;});
-                const int32 Id=Existing?(*Existing)->Id:Headquarters->Recruit(EAgentProvider::Codex);
-                Headquarters->Find(Id)->Context=Context;
-                PromptSession(Id);
-                return true;
-            }
-        }
-        if(Reading.IsValid())
-        {
-            if(K==EKeys::E || K==EKeys::Gamepad_FaceButton_Left){EndReading();OpenAgents();return true;}
-            if(Click || K==EKeys::Escape || K==EKeys::Gamepad_FaceButton_Right){EndReading();return true;}
-            if(K==EKeys::MouseScrollUp || K==EKeys::Gamepad_DPad_Up){Reading->Scroll(1);return true;}
-            if(K==EKeys::MouseScrollDown || K==EKeys::Gamepad_DPad_Down){Reading->Scroll(-1);return true;}
-            if(K==EKeys::SpaceBar || K==EKeys::C || K==EKeys::N)return true;
-        }
-        if(!PausePanel && !Reading.IsValid() && Bikes.IsValid())
-            if(auto* PC=GetWorld()->GetFirstPlayerController())
-                if(Bikes->Input(K,PC,Body.Get()))return true;
-        if(!PausePanel && Click && BeginReading())return true;
-        if(!PausePanel && (K==EKeys::E || K==EKeys::Gamepad_FaceButton_Left) && Headquarters.IsValid())
-        {
-            const auto* PC=GetWorld()->GetFirstPlayerController();
-            if(PC && Headquarters->AtHeadquarters(PC->GetPawn())){OpenAgents();return true;}
+            if(Bikes.IsValid())
+                if(auto* PC=GetWorld()->GetFirstPlayerController())
+                    if(Bikes->Input(K,PC,Body.Get()))return true;
+            if(K==EKeys::T && (!Bikes.IsValid() || !Bikes->Riding()) && OpenConversation())return true;
+            if(Valley.IsValid() && (K==EKeys::E || K==EKeys::Gamepad_FaceButton_Left)
+                && Valley->Interact())return true;
         }
         if (K==EKeys::Gamepad_Special_Right || Args.Key == EKeys::Escape) { ExplorerMenu(); return true; }
-        if (Args.Key == EKeys::One) { ExplorerMap(1); return true; }
-        if (Args.Key == EKeys::Two) { ExplorerMap(2); return true; }
-        if (Args.Key == EKeys::Three) { ExplorerMap(3); return true; }
-        if ((K==EKeys::E || K==EKeys::Gamepad_FaceButton_Left) && !PausePanel && GetWorld() &&
-            AVillageDemo::ToggleAgent(GetWorld()->GetFirstPlayerController())) return true;
-        if (Args.Key == EKeys::M || Args.Key == EKeys::Gamepad_Special_Left) { QuickMap(); return true; }
-        if (Args.Key == EKeys::N) { ExplorerCharacter((SelectedCharacter+1)%3); return true; }
-        if (K==EKeys::V || (K==EKeys::Gamepad_FaceButton_Top && Bikes.IsValid() && Bikes->Riding())) { ExplorerCamera(); return true; }
+        if (const int32 Number=TravelKey(K)) { ExplorerMap(Number); return true; }
+        if (!PausePanel && (K==EKeys::H || K==EKeys::Gamepad_DPad_Right))
+        {
+            SetMiniMap(!bMiniMap);
+            return true;
+        }
+        if (K==EKeys::Tab || K==EKeys::Gamepad_Special_Left) { QuickMap(); return true; }
+        if (K==EKeys::M || K==EKeys::N) { ExplorerCharacter((SelectedCharacter+1)%3); return true; }
+        if (K==EKeys::V || K==EKeys::Gamepad_FaceButton_Top) { ExplorerCamera(); return true; }
 #if PLATFORM_MAC
         if (Args.Key == EKeys::F6) { RuralMetalFX::Select(false); return true; }
         if (Args.Key == EKeys::F7) { RuralMetalFX::Select(true); return true; }
@@ -635,16 +553,17 @@ void UExplorerViewport::QuickMap()
     OpenMenu(true);
 }
 
-void UExplorerViewport::OpenMenu(bool bMap,bool bAgents,int32 PromptId)
+void UExplorerViewport::OpenMenu(bool bMap)
 {
-    if(!PromptId)EndReading();
+    CloseConversation();
+    ReleaseControls();
     if (PausePanel) RemoveViewportWidgetContent(PausePanel.ToSharedRef());
     bMapExpanded=bMap;
     APlayerController* PC = GetWorld()->GetFirstPlayerController();
     if (!PC || !PC->GetPawn()) return;
     PC->FlushPressedKeys();
     PC->SetPause(true);
-    PausePanel = PromptId?Explorer::MakeAgentPrompt(this,PromptId):bAgents?Explorer::MakeAgentPanel(this):Explorer::MakePanel(this);
+    PausePanel = Explorer::MakePanel(this);
     AddViewportWidgetContent(PausePanel.ToSharedRef(), 1000);
     PC->SetShowMouseCursor(true);
     PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(PausePanel).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
@@ -666,17 +585,45 @@ void UExplorerViewport::CloseMenu()
     UE_LOG(LogExplorer, Display, TEXT("Menu closed"));
 }
 
+int32 UExplorerViewport::TravelKey(FKey Key)
+{
+    static const FKey Stops[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+    for(int32 I=0;I<UE_ARRAY_COUNT(Stops);++I)if(Key==Stops[I])return I+1;
+    return 0;
+}
+
 void UExplorerViewport::ExplorerMap(int32 Number)
 {
-    if(!Headquarters.IsValid() || ((Number<1 || Number>3) && !AVillageDemo::IsService(Number)))return;
-    EndReading();
+    ReleaseControls();
+    if(!Valley.IsValid() || !Valley->HasStop(Number))return;
     CloseMenu();
+    if(Swimming.IsValid())Swimming->Stop();
     if(Bikes.IsValid())Bikes->Travel(Number);
-    Headquarters->ReturnToGround();
-    AVillageDemo::Travel(GetWorld()->GetFirstPlayerController(),Number);
+    Valley->Travel(Number);
 }
 
 void UExplorerViewport::QuitGame()
 {
+    ReleaseControls();
     UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
+}
+
+void UExplorerViewport::ReleaseControls()
+{
+    bObserve=false;
+    Observe=0;
+    if(Feedback)Feedback->Stop();
+}
+
+void UExplorerViewport::LostFocus(FViewport* InViewport)
+{
+    ReleaseControls();
+    Super::LostFocus(InViewport);
+}
+
+void UExplorerViewport::DetachViewportClient()
+{
+    CloseConversation();
+    ReleaseControls();
+    Super::DetachViewportClient();
 }

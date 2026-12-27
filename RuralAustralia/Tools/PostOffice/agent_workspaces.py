@@ -136,29 +136,13 @@ def network(eu):
     for j in range(6):
         box(flat,-1090+j*71,-2595,100,57,9,72,teal)
         box(flat,-1090+j*71,-2588,128,24,7,9,brass)
-    # Suspended service signs read in order from the approach. Also readable in reverse.
-    for j,(y,color) in enumerate([(-2500,primary),(-1785,rgb('285265')),(-622,rgb('794124')),(622,pine)]):
-        z=415 if j==0 else 493
-        w=719 if j==0 else 524
-        box(timber,0,y,z,w,38,86,walnut)
-        for d in (-1,1):
-            box(flat,0,y+d*22,z,w-15,9,75,color)
-            for k in (-1,1):box(flat,0,y+d*28,z+35*k,w-13,5,4,brass)
-        if j==0:
-            for d in (-1,1):beam(d*286,y,z+38,521,18,19,walnut)
-            continue
-        for d in (-1,1):
-            x=592*d
-            beam(x,y,-14,589,21,24,walnut)
-            for t in (32,380,548):box(flat,x,y,t,28,32,28,color)
-            rail(timber,(x,y,410),(x-d*153,y,563),17,18,walnut)
-            beam(d*193,y,z+38,557,13,16,walnut)
-        box(timber,0,y,572,1301,32,24,walnut)
-        box(flat,0,y,589,1315,38,9,brass)
+    # Through traffic has an uninterrupted view along the lane.
     finish('RoutingEU' if eu else 'RoutingUS')
 
-work_floor()
+if not u.SystemLibrary.parse_param(u.SystemLibrary.get_command_line(),'RoutingOnly'):
+    work_floor()
+    if not u.SystemLibrary.parse_param(u.SystemLibrary.get_command_line(),'FloorOnly'):
+        idle()
 if not u.SystemLibrary.parse_param(u.SystemLibrary.get_command_line(),'FloorOnly'):
-    idle()
     network(True)
     network(False)

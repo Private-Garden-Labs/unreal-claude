@@ -18,10 +18,9 @@ struct FStop
 struct FSurvey
 {
     TArray<FStop> Stops;
-    TArray<FStop> Buildings;
     FVector2D Player;
     double Yaw=0;
-    double Span=1020;
+    double Span=1008;
     FString Name;
     explicit FSurvey(UExplorerViewport* Client);
 };
@@ -45,23 +44,30 @@ public:
     bool Navigate(FKey Key);
 #if !UE_BUILD_SHIPPING
     bool ClickForCheck(int32 Key);
+    bool CheckLayout();
 #endif
 private:
     struct FHit { FSlateRect Rect; int32 Key; };
+    struct FChartLabel
+    {
+        int32 Index;
+        FVector2D Pin, At, Size, End;
+        bool bCompact;
+    };
     mutable TArray<FHit> Hits;
+    mutable TArray<FChartLabel> Labels;
+    mutable double LayoutWidth=0.;
     TWeakObjectPtr<UExplorerViewport> Client;
     TSharedPtr<FSurvey> Map;
     FSlateBrush Terrain;
     FVector2D Center=FVector2D(.5,.5);
     FVector2D Grab=FVector2D::ZeroVector;
     double Zoom=1;
-    bool bFull=false;
-    int32 Region=0;
     int32 Selected=0;
     int32 Hovered=0;
-    void ShowRegion(int32 Index);
     void Activate(int32 Key);
     void Constrain();
+    void LayoutStops(double Width) const;
     FVector2D UV(FVector2D World) const;
     int32 Hit(FVector2D Point) const;
 };

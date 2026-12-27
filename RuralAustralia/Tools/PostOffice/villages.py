@@ -1,9 +1,10 @@
-"""Two connected regional villages. Centimetres. Run after the post-office level exists."""
+"""Wattle Creek's two precincts. US and EU remain the original mesh and marker IDs."""
 import sys
 import unreal as u
 sys.path.insert(0,u.Paths.convert_relative_path_to_full(u.Paths.project_dir())+'/Tools/PostOffice')
 from town_mesh import *
 import service_houses as trade
+import high_street as streetworks
 
 cobble,tile,plaster=10,11,12
 names.extend(['cobblestone_square','clay_roof_tiles','white_rough_plaster'])
@@ -20,7 +21,6 @@ bone=rgb('fff1d2')
 navy=rgb('1e3b61')
 wine=rgb('832e33')
 sage=rgb('477865')
-blue=rgb('1859a8')
 def orient(start,x,y,side):
     # Rotate a finished shop so its outward face addresses the street.
     if not side and not x and not y:return
@@ -89,13 +89,14 @@ def lantern(x,y,z,style):
     pole(x,y-25,z+22,15,20,style,n=8,r2=4)
     for k in (-1,1):pole(x+k*10,y-35,z-15,37,1.3,ink,n=5)
     pole(x,y-25,z-20,6,14,ink,n=8)
-def clockface(y,z,r):
+def clockface(y,z,r,hour,minute):
     for d,rad,col in ((0,r,ebony),(7,r*.95,brass),(11,r*.86,bone)):
         rod(flat,(0,y-d+4,z),(0,y-d,z),rad,col,40)
     for i in range(12):
         a=m.pi*i/6
         rail(flat,(r*.68*m.sin(a),y-14,z+r*.68*m.cos(a)),(r*.8*m.sin(a),y-14,z+r*.8*m.cos(a)),5,5,ink)
-    for dx,dz in ((-.52,.25),(.44,.55)):
+    for t,reach in (((hour+minute/60)*m.pi/6,.53),(minute*m.pi/30,.76)):
+        dx,dz=m.sin(t)*reach,m.cos(t)*reach
         rail(flat,(0,y-18,z),(r*dx,y-18,z+r*dz),7,8,ink)
     rod(flat,(0,y-21,z),(0,y-26,z),7,gold,10)
 def packing_case(x,y,z,w=78,d=62,h=64):
@@ -169,34 +170,10 @@ def house(eu,i,side,along):
     if library:
         trade.library(eu,h,tile)
     elif eu:
-        peak=h+([425,369,402,363,430,389,357][i])
-        # Plastered half timbering with diagonal bracing and a projecting gable.
-        for z in (368,h-10):box(timber,0,-26,z,1060,36,26,ebony)
-        for x in (-491,-176,176,491):beam(x,-36,365,h,19,22,ebony)
-        for s in (-1,1):
-            rail(timber,(s*185,-38,379),(s*465,-38,h-24),17,18,walnut)
-            rail(timber,(s*462,-42,379),(s*200,-42,h-24),17,18,walnut)
-        for x in (-333,0,333):window(x,-55,h*.5+177,108,151,True,paint,True)
-        for y in (-37,770):panel(plaster,[(-506,h),(506,h),(0,peak)],y,29,tint)
-        for x in (-362,-208,0,208,362):beam(x,-48,h,peak-abs(x)*(peak-h)/510,17,19,ebony)
-        for z in (h+16,h+143):
-            box(timber,0,-52,z,(peak-z)*1026/(peak-h),21,20,ebony)
-        for k in (-1,1):
-            # Clay tiles follow each pitch with a ridge cap and bargeboards.
-            ridge=peak+26
-            low=h-20
-            if k<0:crossroof(-565,low,0,ridge,371,1005,warm,tile)
-            else:crossroof(0,ridge,565,low,371,1005,warm,tile)
-            rail(timber,(k*564,-132,low),(0,-132,ridge),28,32,ebony)
-            rail(timber,(k*564,875,low),(0,875,ridge),25,27,ebony)
-            rod(flat,(k*555,-129,low),(k*555,866,low),8,zinc,10)
-            pole(k*527,-18,0,h-4,6,zinc,n=10)
-        rod(flat,(0,-145,ridge),(0,890,ridge),13,rust,12)
-        if i not in (trade.DEPOT,trade.WORKSHOP):window(0,-62,h+122,83,116,False,paint)
-        box(brick,297,511,h+228,84,86,422,honey)
-        for z in (414,445):box(stone,297,511,h+z,107,108,19,warm)
+        streetworks.parapet(i,h,tile,paint,window)
     else:
-        # Frontier commercial false fronts, wooden boardwalk, painted cornices.
+        # Reused weatherboard sheds with a deep continuous timber veranda.
+        streetworks.retrofit(i,h)
         box(iron,0,384,h+2,1070,874,12,(.63,.65,.66))
         cap=h+66+(i%3)*22
         box(siding,0,0,(h+cap)*.5,1024,27,cap-h,tint)
@@ -231,35 +208,6 @@ def house(eu,i,side,along):
     if not library:trade.storefront(i,side,eu,h,paint,clockface,packing_case)
     if not side:orient(first,0,2170,0)
     else:orient(first,side*1030,along,side)
-def flag(eu,x,y,z):
-    pole(x,y,z,489,6,shade,n=12,r2=3)
-    pole(x,y,z+482,14,9,brass,n=10,r2=4)
-    def p(i,k):
-        return (x+5+283*i,y+24*m.sin(7*i)+8*k*i,z+458-153*k-32*m.sin(2*i))
-    for j in range(16):
-        for k in range(1 if eu else 13):
-            v=1 if eu else 13
-            a,b=j/16,(j+1)/16
-            c=blue if eu else navy if k<7 and j<7 else bone if k%2 else red
-            quad=[p(a,k/v),p(b,k/v),p(b,(k+1)/v),p(a,(k+1)/v)]
-            face(flat,quad,c)
-            face(flat,quad[::-1],c)
-    def star(i,k,r,c):
-        cx,cy,cz=p(i,k)
-        for side in (-1,1):
-            def v(n):
-                t=n*m.pi/5
-                radius=r if n%2==0 else .42*r
-                dx=radius*m.sin(t)
-                return (cx+dx,p(i+dx/283,k)[1]+side*2,cz+radius*m.cos(t))
-            for n in range(10):face(flat,[(cx,cy+side*2,cz),v(n),v(n+side)],c)
-    if eu:
-        for i in range(12):
-            a=m.pi*i/6
-            star(.5+.18*m.sin(a),.5+.32*m.cos(a),8,gold)
-    else:
-        for k in range(9):
-            for j in range(6-k%2):star(.035+.073*(j+.5*(k%2)),.04+.057*k,3.85,ivory)
 def spire(x,y):
     # Bell lantern with a weathered copper roof and visible bell.
     start=mark()
@@ -313,27 +261,6 @@ def tower(x,y):
     box(flat,0,-318,1217,499,9,92,wine)
     for z in (1178,1256):box(flat,0,-324,z,485,3,5,brass)
     orient(start,x,y,0)
-def wagon(x,y):
-    start=mark()
-    for z in range(81,151,21):
-        for s in (-1,1):
-            box(timber,s*55,0,z,9,245,20,warm)
-            box(timber,0,s*117,z,104,10,20,warm)
-    box(wood,0,0,74,116,237,14,oak)
-    for dy in (-82,82):
-        rod(flat,(-83,dy,49),(83,dy,49),7,ink,12)
-        for dx in (-73,73):
-            box(timber,dx*.68,dy,97,10,12,105,walnut)
-            def rim(j):
-                a=j*2*m.pi/24
-                return (dx,dy+44*m.sin(a),49+44*m.cos(a))
-            for j in range(24):
-                rail(timber,rim(j),rim(j+1),8,9,walnut)
-                if j%2==0:rail(timber,(dx,dy,49),rim(j),4,4,honey)
-    for s in (-1,1):rail(timber,(s*42,-111,76),(s*42,-263,104),9,7,walnut)
-    for j in range(3):packing_case(0,-57+j*64,82,91,58,87)
-    packing_case(0,51,169,74,58,59)
-    orient(start,x,y,0)
 def pouch():
     # Worn on the back of each moving request. The envelope faces out.
     box(flat,0,0,0,34,13,30,rgb('724024'))
@@ -356,22 +283,9 @@ def scenery(eu):
         for s in (-1,1):
             box(stone,936*s,-105,0,202,4140,14,warm)
             for k in range(47):box(stone,s*829,k*90-2150,3,21,87,11,honey)
-        # Stone well at the heart of the square.
-        for z,r,h in [(3,168,15),(18,146,11),(29,132,49),(78,145,13)]:
-            pole(0,0,z,h,r,warm,stone,16)
-        pole(0,0,91,2,122,slate,n=28)
-        for s in (-1,1):beam(119*s,0,28,345,20,20,oak)
-        rod(timber,(-155,0,217),(147,0,217),15,oak,14)
-        pole(22,-12,91,128,2,shade,n=8)
-        for a,b in [((-211,282),(0,432)),((0,432),(211,282))]:
-            crossroof(*a,*b,0,276,warm,tile)
-            for y in (-139,139):rail(timber,(a[0],y,a[1]),(b[0],y,b[1]),14,18,walnut)
-        for y in (-126,126):box(timber,0,y,306,363,18,17,ebony)
-        for x in (-97,107):
-            box(timber,x,0,288,16,254,21,walnut)
     else:
         tower(-1027,2645)
-        wagon(-668,-606)
+        streetworks.siding_track()
         for s in (-1,1):
             box(wood,s*916,-10,2,300,3820,9,warm)
             for z in (6,):box(timber,s*764,-10,z,14,3834,12,oak)
@@ -409,30 +323,10 @@ def scenery(eu):
                 x=s*(812+n*117)
                 pole(x,y,3,89,43,honey,timber,18,51)
                 for z in (14,52,84):pole(x,y,z,6,45+z*.09,ink,n=18)
-    # Region sign and entrance flag.
-    for s in (-1,1):
-        for x in (529,555):
-            beam(x*s,-2500,-16,609,26,28,oak)
-        for z in (54,457,575):box(flat,542*s,-2500,z,74,47,19,teal if eu else wine)
-        rail(timber,(s*544,-2501,359),(s*362,-2501,546),24,24,walnut)
-    box(timber,0,-2500,571,1219,55,124,walnut)
-    for y in (-2530,-2470):
-        box(flat,0,y,572,1194,9,106,navy if eu else wine)
-        for z in (524,621):box(flat,0,y,z,1189,12,6,brass)
-    flag(eu,548,-2496,560)
-    flag(eu,523,1951,0)
-    # Bundled bunting above the market or grain sacks by the freight depot.
-    if eu:
-        for y in (-615,625):
-            def cord(j):return (-1020+j*85,y,639-140*m.sin(j*m.pi/24))
-            for j in range(24):
-                a,b=cord(j),cord(j+1)
-                rod(flat,a,b,1.4,ink,5)
-                tip=plus(mul(plus(a,b),.5),(0,0,-68))
-                c=[gold,teal,bone,wine][j%4]
-                face(flat,[a,b,tip],c)
-                face(flat,[b,a,tip],c)
-    else:
+    streetworks.entrance(eu)
+    streetworks.street_beds(eu)
+    streetworks.canopy(eu)
+    if not eu:
         for s in (-1,1):
             for j in range(4):packing_case(s*(688+92*(j%2)),2070,64*(j//2))
     for s in (-1,1):

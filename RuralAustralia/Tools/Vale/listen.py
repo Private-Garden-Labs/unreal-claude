@@ -71,7 +71,7 @@ def check(directory):
     log=(directory/"Game.log").read_text(encoding="utf-8-sig",errors="replace")
     assert "VALE_RUN PASS" in log
     begun=datetime.fromisoformat(run["started"]).timestamp()
-    clips=re.findall(r"VALE_MIX (Vale_(?:Ear|Front|Herd|Room)_\d+) palette ([^\r\n]+)",log)
+    clips=re.findall(r"VALE_MIX (Vale_(?:Ear|Front|Herd|Room|Swim)_\d+) palette ([^\r\n]+)",log)
     expected=9 if "-ValeWeather" in run["tests"] else 8 if "-ValeTour" in run["tests"] else 2 if "-ValeFlock" in run["tests"] else 1
     chamber="-ValeChamber" in run["tests"]
     if chamber:
@@ -92,6 +92,19 @@ def check(directory):
         failures.append("duplicate clips")
     if not any(s.get("stereo") for s in results.values()):
         failures.append("no spatial variation")
+    if "-ValeRiverCheck" in run["tests"]:
+        take=log.split("VALE_MIX Vale_Swim_01")[0]
+        cues=re.findall(r"ValeWater cue=(\w+) drive=([\d.]+) cycle=([\d.]+) depth_cm=([\d.]+)",take)
+        if results.get("Vale_Swim_01",{}).get("duration",0)<10:
+            failures.append("missing full river and lake recording")
+        if sum(kind=="dive" for kind,*_ in cues)!=1 or not any(kind=="stroke" for kind,*_ in cues):
+            failures.append("expected surface strokes and one dive")
+        for kind,drive,cycle,depth in cues:
+            if kind=="stroke" and (float(drive)<.18 or not .25<=float(cycle)<=.36 or float(depth)>22):
+                failures.append("splash outside active surface catch")
+            if kind=="dive" and float(depth)<33:
+                failures.append("bubbles too near the surface")
+        print("Swim cues",cues)
     if expected==8 and len({s["palette"] for s in results.values()})<2:
         failures.append("Soundscape state did not change")
     if chamber:

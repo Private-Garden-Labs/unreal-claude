@@ -284,7 +284,7 @@ foreach ($selected in $Group) {
             Invoke-ValeProofCase 'Cycling' '-ValeBicycle'
         }
         River {
-            Invoke-ValeProofCase 'Water' '-ValeRiverCheck -ValeWaterPixels -ValeSiltCheck -ValeSunBudget'
+            Invoke-ValeProofCase 'Water' '-ValeRiverCheck -ValeWaterPixels -ValeSiltCheck -ValeSunBudget' @{Bounce=$true}
             Invoke-ValeProofCase 'Ruins' '-ValeHeritage'
             Invoke-ValeProofCase 'Bed' '-ValeDrowned'
         }

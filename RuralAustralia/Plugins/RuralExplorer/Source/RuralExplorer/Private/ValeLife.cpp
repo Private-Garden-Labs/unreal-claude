@@ -1,6 +1,7 @@
 #include "ValeLife.h"
 #include "ValeLife.Model.h"
 
+#include "Async/Async.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HttpModule.h"
@@ -291,24 +292,60 @@ struct FValeLife::FSession
         return Root;
     }
 
+    // Only the encoded snapshot crosses threads. A foreground action or
+    // shutdown must finish the older write before touching the same files.
+    TFuture<bool> PendingSave;
+
+    static bool WriteCheckpoint(const FString& Path, const FString& Text, bool bKeepBackup)
+    {
+        const FString Temp = Path + TEXT(".tmp"), Backup = Path + TEXT(".bak");
+        auto& Files = IFileManager::Get();
+        return FFileHelper::SaveStringToFile(Text, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+            && (bKeepBackup || !Files.FileExists(*Path) || Files.Copy(*Backup, *Path) == COPY_OK)
+            && Files.Move(*Path, *Temp, true);
+    }
+
+    bool Saved(bool bSuccess)
+    {
+        if (bSuccess) bRecovered = false;
+        else UE_LOG(LogValeLife, Warning, TEXT("Weirfold save failed. Will retry at the next checkpoint."));
+        return bSuccess;
+    }
+
+    void FinishAutosave()
+    {
+        if (!PendingSave.IsValid()) return;
+        Saved(PendingSave.Get());
+        PendingSave = {};
+    }
+
     bool Save()
     {
+        FinishAutosave();
         if (!bWritable) return false;
         SaveIn = 30;
-        const auto Root = Checkpoint();
         FString Text;
-        const FString Temp = Filename + TEXT(".tmp"), Backup = Filename + TEXT(".bak");
-        auto& Files = IFileManager::Get();
-        if (!ValeIO::Encode(Root, Text)
-            || !FFileHelper::SaveStringToFile(Text, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-            || (!bRecovered && Files.FileExists(*Filename) && Files.Copy(*Backup, *Filename) != COPY_OK)
-            || !Files.Move(*Filename, *Temp, true))
+        return Saved(ValeIO::Encode(Checkpoint(), Text) && WriteCheckpoint(Filename, Text, bRecovered));
+    }
+
+    void TickAutosave(double Seconds)
+    {
+        SaveIn -= Seconds;
+        if (PendingSave.IsValid() && !PendingSave.IsReady()) return;
+        FinishAutosave();
+        if (!bWritable || SaveIn > 0) return;
+        SaveIn = 30;
+        FString Text;
+        if (!ValeIO::Encode(Checkpoint(), Text))
         {
-            UE_LOG(LogValeLife, Warning, TEXT("Weirfold save failed. Will retry at the next checkpoint."));
-            return false;
+            Saved(false);
+            return;
         }
-        bRecovered = false;
-        return true;
+        PendingSave = Async(EAsyncExecution::ThreadPool,
+            [Path = Filename, Data = MoveTemp(Text), bKeep = bRecovered]
+            {
+                return WriteCheckpoint(Path, Data, bKeep);
+            });
     }
 
     bool Restore(const ValeIO::FObject& Root, int Schema = Weirfold::Version, int64 NowUTC = 0)
@@ -954,6 +991,8 @@ struct FValeLife::FSession
         A.W.Greet(0, A.Log());
         A.W.Greet(0, A.Log());
         if (!A.W.Cargo) return false;
+        A.TickAutosave(30.);
+        if (!A.PendingSave.IsValid()) return false;
         A.W.Greet(1, A.Log());
         const double Begin = FPlatformTime::Seconds();
         if (A.W.Cargo || !A.Save()) return false;
@@ -961,8 +1000,12 @@ struct FValeLife::FSession
         const auto Document = ValeIO::Read(A.Filename);
         const bool bLoaded = B.Restore(Document);
         const double Loaded = FPlatformTime::Seconds();
+        FSession BeforeDelivery;
+        const FString Backup = A.Filename + TEXT(".bak");
+        const bool bBackedUp = BeforeDelivery.Restore(ValeIO::Read(Backup));
         IFileManager::Get().Delete(*A.Filename);
-        if (!bLoaded) return false;
+        IFileManager::Get().Delete(*Backup);
+        if (!bLoaded || B.W.Cargo || !bBackedUp || !BeforeDelivery.W.Cargo) return false;
         // A v1 save is exactly the original field set. A forged version,
         // truncated state or new event type must never gain migration access.
         FSession C;
@@ -1336,8 +1379,7 @@ void FValeLife::Tick(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
     S.Probe(*this, DeltaSeconds);
 #endif
-    S.SaveIn -= DeltaSeconds;
-    if (S.bWritable && S.SaveIn <= 0) S.Save();
+    S.TickAutosave(DeltaSeconds);
 }
 
 void FValeLife::Stop()

@@ -64,9 +64,10 @@ private:
     };
     TArray<FParticle> Drops;
     FRandomStream Random{8844};
-    double SprayTime=0,SoundTime=0;
+    double SprayTime=0;
+    bool bUnderwaterSound=false;
     FVector School=FVector::ZeroVector;
     void Disturb(float Dt);
     void Fish(float Dt);
-    void WaterSound(float Dt);
+    void WaterSound(double PreviousCycle);
 };

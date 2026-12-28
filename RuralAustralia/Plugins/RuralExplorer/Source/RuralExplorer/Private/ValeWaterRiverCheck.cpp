@@ -1,6 +1,7 @@
 #include "ValeWater.h"
 
 #if UE_BUILD_DEVELOPMENT
+#include "AudioMixerBlueprintLibrary.h"
 #include "BuoyancyComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -533,6 +534,8 @@ struct FValeRiverCheck
         auto* Capsule = Player->GetCapsuleComponent();
         auto* System = UWaterSubsystem::GetWaterSubsystem(World);
         const float LensDepth = System ? System->GetCameraUnderwaterDepth() : -1.f;
+        static const bool bListen = FParse::Param(FCommandLine::Get(), TEXT("ValeListen")) &&
+            FParse::Param(FCommandLine::Get(), TEXT("NonRealtimeAudio"));
         const FVector P = Player->GetActorLocation();
         const auto Field = ValeWater::At(World, P);
         auto Key = [&](FKey K, EInputEvent Event = IE_Pressed)
@@ -608,6 +611,7 @@ struct FValeRiverCheck
             }
             Check(bFound, TEXT("Footing"));
             if (!bFound) { Finish(); return; }
+            if (bListen) UAudioMixerBlueprintLibrary::StartRecordingOutput(&Water, 20.f);
             Place(Entry, FRotator(-11., -90., 0.));
             Next();
             break;
@@ -708,6 +712,12 @@ struct FValeRiverCheck
             break;
         case EPhase::Recover:
             if (Elapsed < 1.25) break;
+            if (bListen)
+            {
+                UAudioMixerBlueprintLibrary::StopRecordingOutput(&Water, EAudioRecordingExportType::WavFile,
+                    TEXT("Vale_Swim_01"), TEXT(""));
+                UE_LOG(LogTemp, Display, TEXT("VALE_MIX Vale_Swim_01 palette River and Mere"));
+            }
             UE_LOG(LogTemp, Display, TEXT("VALE_RIVER recovery capsule_cm=%.1f walking=%d ignored=%d"),
                 Capsule->GetScaledCapsuleHalfHeight(), int32(Move->IsMovingOnGround()), int32(PC->IsMoveInputIgnored()));
             Check(!Swim->Active() && !PC->IsMoveInputIgnored() && Move->IsMovingOnGround() &&

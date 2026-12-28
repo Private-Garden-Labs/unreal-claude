@@ -30,8 +30,8 @@ if ($Test -match 'Vale(Social|Bridge|Fen|Miller)=') {
 } else { $argv+=@("-ValeHour=$Hour","-ValeRain=$Rain") }
 if (!$Native) { $argv+=@('-windowed',"-ResX=$Width","-ResY=$Height","-ForceRes") }
 if ($Bounce) {
-    if ($Test -notmatch '(^| )-Vale(Weather|Tour|Chamber|Flock|View=\d+)( |$)' -or $Test -match 'ValeProfile') {
-        throw 'Use -Bounce with a tour, a single stop, a weather test, the cave or the herd.'
+    if ($Test -notmatch '(^| )-Vale(Weather|Tour|Chamber|Flock|RiverCheck|View=\d+)( |$)' -or $Test -match 'ValeProfile') {
+        throw 'Use -Bounce with a tour, a single stop, a weather test, the river, the cave or the herd.'
     }
     $argv+=@('-NonRealtimeAudio','-ValeListen')
 } elseif (!$Audio) { $argv+='-nosound' }

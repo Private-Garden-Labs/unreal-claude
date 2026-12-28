@@ -112,20 +112,33 @@ namespace TownSound
         case ECue::Bubbles:
         {
             const bool Deep=Cue==ECue::Bubbles;
-            float Low=0,Mid=0;
+            // A broad rush followed by a softer scatter of droplets. Short
+            // filtered noise bursts keep entrained air from ringing like bells.
+            float Low=0,Mid=0,High=0;
+            const float Swell=Noise.FRandRange(.044f,.078f);
+            const float Decay=Noise.FRandRange(6.5f,9.f);
             for(int32 I=0;I<Mix.Num();++I)
             {
                 const float T=float(I)/Rate;
                 const float V=Noise.FRandRange(-1,1);
-                Low+=.049f*(V-Low);
-                Mid+=.45f*(V-Mid);
-                Mix[I]=(Low+(Deep?.01f:.45f)*Mid)*FMath::Min(1.f,T*23)*FMath::Exp(-6.f*T)*.72f;
+                Low+=.018f*(V-Low);
+                Mid+=(Deep?.086f:.22f)*(V-Mid);
+                High+=.62f*(V-High);
+                const float Rush=FMath::SmoothStep(0.f,Swell,T)*FMath::Exp(-Decay*(T-Swell));
+                const float Spray=Deep?0.f:.21f*FMath::Exp(-FMath::Square((T-Swell-.055f)*15.f))*FMath::Min(1.f,T*90.f);
+                Mix[I]=(Mid-Low)*Rush*.86f+(High-Mid)*Spray;
             }
-            for(int32 I=0;I<32;++I)
+            for(int32 I=0;I<15;++I)
             {
-                const float At=Noise.FRandRange(.015f,.48f);
-                Mode(At,Noise.FRandRange(Deep?190.f:470.f,Deep?740.f:1700.f),
-                    Noise.FRandRange(.026f,.124f)*(1.f-At),.018f);
+                const int32 At=int32(Rate*Noise.FRandRange(.045f,.4f));
+                const int32 Span=int32(Rate*Noise.FRandRange(.016f,.065f));
+                const float Colour=Noise.FRandRange(.13f,.61f)*(Deep?.24f:1.f);
+                float Drop=0.f;
+                for(int32 J=0;J<Span;++J)
+                {
+                    Drop+=Colour*(Noise.FRandRange(-1.f,1.f)-Drop);
+                    Mix[At+J]+=.19f*Drop*FMath::Square(FMath::Sin(PI*J/Span));
+                }
             }
             break;
         }
@@ -182,7 +195,8 @@ namespace TownSound
         const bool Tower=Cue==ECue::FloodBell;
         if(!PC || !PC->GetPawn() || FVector::DistSquared(PC->GetPawn()->GetActorLocation(),Location)>FMath::Square(Tower?34900.:2500.))return;
         static TMap<int32,TArray<int16>> Bank;
-        const int32 Variation=Cue>=ECue::Grass?(GetTypeHash(Location)&3):0;
+        const bool Water=Cue==ECue::Splash || Cue==ECue::Bubbles;
+        const int32 Variation=(Water || Cue>=ECue::Grass)?(GetTypeHash(Location)&3):0;
         auto& Audio=Bank.FindOrAdd(int32(Cue)*4+Variation);
         if(Audio.IsEmpty())Audio=Make(Cue,Variation);
 #if !UE_BUILD_SHIPPING

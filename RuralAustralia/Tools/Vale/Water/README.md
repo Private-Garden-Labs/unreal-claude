@@ -309,6 +309,12 @@ UV0 X from 0 to 1 for spray and from 2 to 3 for the thin reflective shell
 of a bubble. Each drop has its own drift, lifetime and radius. Air fades
 before the surface. Hand spray also sends a local fluid impulse.
 
+The paired hands make one splash per active surface catch. Drifting keeps
+the current audible without a timed splash. A dive releases air at 33 cm
+of depth and re-arms within 10 cm of the surface. The undercurrent fades
+at entry and exit. Rock wakes reuse their sampled spline heights while
+the contact geometry and waterline stay fixed.
+
 ### Underwater light
 
 Each managed body retains Epic's underwater post process. At play time
@@ -494,9 +500,15 @@ defined above.
 ```powershell
 .\RuralAustralia\Tools\Vale\Review.ps1 -Label RiverEditor -Test '-ValeRiverCheck'
 & $python -B .\RuralAustralia\Tools\Vale\Water\check_river.py .\RuralAustralia\Saved\Vale\Review\RiverEditor
-.\RuralAustralia\Tools\Vale\Review.ps1 -Preview -Label RiverPreview -Test '-ValeRiverCheck'
+.\RuralAustralia\Tools\Vale\Review.ps1 -Preview -Label RiverPreview -Test '-ValeRiverCheck' -Bounce
 & $python -B .\RuralAustralia\Tools\Vale\Water\check_river.py .\RuralAustralia\Saved\Vale\Review\RiverPreview
+& $python -B .\RuralAustralia\Tools\Vale\listen.py RiverPreview
 ```
+
+The River proof also checks the offline mixer recording `Vale_Swim_01.wav`
+from the shallows through the return to shore. The game log records stroke
+phase, effort and depth for each swimmer cue. Use the separate Profile
+proof for frame timing because screenshot readback stalls rendering.
 
 This opt-in sequence runs only on `L_AsterVale` in Development. Use the
 default review weather and time. The test seeks shallow footing by the

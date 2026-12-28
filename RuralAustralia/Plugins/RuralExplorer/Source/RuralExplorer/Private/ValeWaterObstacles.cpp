@@ -137,7 +137,8 @@ void AValeWaterInteractions::LocateObstacles(const FVector& Point)
         const UPrimitiveComponent* Part = Ref.Get();
         return !Part || !Part->IsRegistered();
     }, EAllowShrinking::No);
-    Obstacles.Reset();
+    TArray<FObstacle> Previous = MoveTemp(Obstacles);
+    Obstacles.Reserve(Previous.Num());
     TArray<FObstacle> Marks;
     Marks.Reserve(24);
     auto Include = [&](const FVector& Centre, const FVector& Extent)
@@ -199,6 +200,18 @@ void AValeWaterInteractions::LocateObstacles(const FVector& Point)
         // A single tangent extrapolated over a boulder-length wake can
         // hang in the air on a bend. Cache the three strips against the
         // actual spline and reject banks or discontinuities at a fall.
+        // A new ranking changes the flank currents, but the 21 spline
+        // samples per stationary rock only depend on its crest and stage.
+        // Keep sampling moving contacts and rebuild on a change of waterline.
+        if (auto* Cached = Previous.FindByPredicate([&](const FObstacle& Old)
+        {
+            return Old.Centre == Rock.Centre && Old.Flow == Rock.Flow && Old.Radius == Rock.Radius &&
+                Old.Grade == Rock.Grade && Old.Speed == Rock.Speed && !Old.Patches.IsEmpty();
+        }))
+        {
+            Rock.Patches = MoveTemp(Cached->Patches);
+            continue;
+        }
         Rock.Patches.Reserve(3 * FObstacle::Stations);
         for (int32 Ribbon = -1; Ribbon <= 1; ++Ribbon)
         {

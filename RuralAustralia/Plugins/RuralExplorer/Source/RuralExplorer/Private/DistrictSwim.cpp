@@ -156,13 +156,14 @@ void ADistrictSwim::Enter(const FWaterField& Field)
         }
     }
     School=FVector::ZeroVector;
-    Age=Depth=SoundTime=SprayTime=0;
+    Age=Depth=SprayTime=0;
+    bUnderwaterSound=false;
     NextAudit=.5;
     if(bAuditWater)
         UE_LOG(LogTemp,Display,TEXT("ValeWater swim enter stage_cm=%.1f flow_cm_s=%.1f position=%s"),
             Level,Field.Current.Size(),*Player->GetActorLocation().ToString());
-    Sound->SetVolumeMultiplier(.01f);
-    Sound->Play();
+    Sound->SetVolumeMultiplier(.035f);
+    Sound->FadeIn(.18f);
     Follow();
 }
 
@@ -201,7 +202,7 @@ void ADistrictSwim::Stop()
     Drops.Reset();
     Wake->ClearAllMeshSections();
     Shoal->ClearAllMeshSections();
-    Sound->Stop();
+    Sound->FadeOut(.18f,0.f);
     WaterInteraction.Reset();
     EntryDelay=.38;
     Depth=0;
@@ -344,11 +345,12 @@ void ADistrictSwim::Tick(float Seconds)
     const FVector Aim=FRotator(0,Controller->GetControlRotation().Yaw,0).RotateVector(FVector(X,Y,0)).GetClampedToMaxSize(1.);
     const int Count=FMath::Max(1,FMath::CeilToInt(Dt*100));
     const bool Sprint=Value(Quick)+Value(QuickR)+Value(Fast)>.2;
+    const double PreviousCycle=Pose.Cycle;
     for(int I=0;I<Count;++I)if(!Advance(Dt/Count,Aim,Climb,Sprint))return;
     Follow();
     Disturb(Dt);
     Fish(Dt);
-    WaterSound(Dt);
+    WaterSound(PreviousCycle);
     if(bAuditWater && Age>=NextAudit)
     {
         const auto* FishMesh=Shoal->GetProcMeshSection(0);

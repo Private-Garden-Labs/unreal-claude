@@ -220,14 +220,30 @@ void ADistrictSwim::Fish(float Dt)
     Out.Send(Shoal);
 }
 
-void ADistrictSwim::WaterSound(float Dt)
+void ADistrictSwim::WaterSound(double PreviousCycle)
 {
-    const double Mix=FMath::SmoothStep(10.,110.,Depth);
-    Sound->SetVolumeMultiplier(.06f+float(Mix)*.87f);
-    Sound->SetLowPassFilterFrequency(900.f-float(Mix)*615.f);
-    if((SoundTime-=Dt)>0)return;
-    const bool Under=Depth>22;
-    TownSound::Play(Player.Get(),Player->GetActorLocation(),Under?TownSound::ECue::Bubbles:TownSound::ECue::Splash,
-        float(.22+.68*Pose.Effort));
-    SoundTime=Under?Random.FRandRange(1.05,2.35):.51/(.47+Pose.Effort*.27);
+    const float Mix=float(FMath::SmoothStep(10.,95.,Depth));
+    Sound->SetVolumeMultiplier(.035f+Mix*.29f);
+    Sound->SetLowPassFilterFrequency(900.f-Mix*530.f);
+
+    // Let go of the air once per dive. A bobbing head cannot repeatedly
+    // trigger the cue, and passive drift only has the ambient current.
+    const bool WasUnder=bUnderwaterSound;
+    if(Depth<10.)bUnderwaterSound=false;
+    else if(Depth>33.)bUnderwaterSound=true;
+    const double Drive=Pose.Effort*Pose.Blend;
+    if(bUnderwaterSound)
+    {
+        if(WasUnder || !Subsurface)return;
+        TownSound::Play(Player.Get(),Player->GetActorLocation(),TownSound::ECue::Bubbles,.37f);
+    }
+    else
+    {
+        // The two hands catch together a quarter of the way through SwimPose.
+        if(Subsurface || Depth>22. || Drive<.18 || PreviousCycle>=.25 || Pose.Cycle<.25)return;
+        TownSound::Play(Player.Get(),Player->GetActorLocation(),TownSound::ECue::Splash,float(.42*Drive));
+    }
+    if(bAuditWater)
+        UE_LOG(LogTemp,Display,TEXT("ValeWater cue=%s drive=%.3f cycle=%.3f depth_cm=%.1f"),
+            bUnderwaterSound?TEXT("dive"):TEXT("stroke"),Drive,Pose.Cycle,Depth);
 }

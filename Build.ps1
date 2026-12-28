@@ -96,6 +96,19 @@ function Publish-Build {
             ((Get-Item -LiteralPath "$stage\RuralAustralia").Attributes -band [IO.FileAttributes]::ReparsePoint) -or
             (Test-Path -LiteralPath $testArchive)) { throw "Check staged data at $testData" }
         Move-Item -LiteralPath $testData -Destination $testArchive
+        # Prime first play with this build's graphics pipeline descriptors.
+        # An interrupted UE cache write leaves a journal. Keep every other
+        # preview file, including test worlds, in TestSaved.
+        $cacheName = 'RuralAustralia_PCD3D_SM6.upipelinecache'
+        $cache = Join-Path $testArchive $cacheName
+        if ((Test-Path -LiteralPath $cache -PathType Leaf) -and !(Test-Path -LiteralPath "$cache.jnl")) {
+            $entry = Get-Item -LiteralPath $cache
+            if ($entry.Length -gt 0 -and !($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                $null = [IO.Directory]::CreateDirectory($testData)
+                Copy-Item -LiteralPath $cache -Destination (Join-Path $testData $cacheName)
+                Write-Host "Primed $cacheName from preview $id"
+            }
+        }
     }
     Copy-PlayerData
     Move-Item -LiteralPath $play -Destination $backup

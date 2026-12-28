@@ -1,6 +1,6 @@
 # Building Aster Vale
 
-Open `/Game/Vale/Regions/L_AsterVale` in Unreal Engine 5.9. The playable landscape is 1,008 metres across, sampled at one metre on a 1,009 × 1,009 grid. North is +X and east is +Y. The old mill gauge defines the height datum. Coordinates in [basin.py](RuralAustralia/Tools/Vale/basin.py) use metres and degrees. Unreal positions and speeds use centimetres and centimetres per second.
+Open `/Game/Vale/Regions/L_AsterVale` in Unreal Engine 5.9. The playable landscape is 1,008 metres across, sampled at one metre on a 1,009 × 1,009 grid. North is +X and east is +Y. The old mill gauge defines the height datum. Coordinates in [basin.py](AsterVale/Tools/Vale/basin.py) use metres and degrees. Unreal positions and speeds use centimetres and centimetres per second.
 
 ## Follow the water
 
@@ -10,17 +10,17 @@ The broad trough, small upper basin and abrupt side valleys draw on [glacial lan
 
 | Stage | Authoring input | What changes |
 | --- | --- | --- |
-| [Epic Water](RuralAustralia/Tools/Vale/Water/SCENE_AUTHORING.md) | `basin.hydrology()`, styles, control stations and lake outlines | River and lake actors, Water Zone, plunge, floating wood and sampled field |
-| [Landform](RuralAustralia/Tools/Vale/landform.py) | The actual Unreal splines sampled every metre, valley relief, parcel polygons and route grades | Merged Landscape, beds, sediment aprons, pads, clearances and masks |
-| [Surface](RuralAustralia/Tools/Vale/surfaces.py) | Survey textures, track wear, material parameters and Electric Dreams scans | Terrain, furrows, ruts, doorstep wear and dampness |
-| [Habitat](RuralAustralia/Tools/Vale/Biomes/README.md) | Grade, exposure, canopy, moisture, human clearance and the region seed | Regional samplers, biome definitions, actual PCG output and tagged instance groups |
-| [Composition](RuralAustralia/Tools/Vale/Biomes/Dreams/README.md) | Electric Dreams hierarchies, bank stations, measured logs and art-directed groups | Fallen trees, fungal colonies, tangled banks, stone ledges and ground litter |
-| [Settlement](RuralAustralia/Tools/Vale/Hamlet/) | `SITES`, door orientation, wheel side, water elevation and delivery routes | Occupied houses, workshops, gardens, moving parts, lighting and witnesses to trade |
-| [Play](RuralAustralia/Plugins/RuralExplorer/Source/RuralExplorer/Private/) | Named markers, gameplay components and [local or server history](RuralAustralia/Tools/Vale/Life/README.md) | Walking, travel, swimming, weather, the working day and consequences of earlier visits |
+| [Epic Water](AsterVale/Tools/Vale/Water/SCENE_AUTHORING.md) | `basin.hydrology()`, styles, control stations and lake outlines | River and lake actors, Water Zone, plunge, floating wood and sampled field |
+| [Landform](AsterVale/Tools/Vale/landform.py) | The actual Unreal splines sampled every metre, valley relief, parcel polygons and route grades | Merged Landscape, beds, sediment aprons, pads, clearances and masks |
+| [Surface](AsterVale/Tools/Vale/surfaces.py) | Survey textures, track wear, material parameters and Electric Dreams scans | Terrain, furrows, ruts, doorstep wear and dampness |
+| [Habitat](AsterVale/Tools/Vale/Biomes/README.md) | Grade, exposure, canopy, moisture, human clearance and the region seed | Regional samplers, biome definitions, actual PCG output and tagged instance groups |
+| [Composition](AsterVale/Tools/Vale/Biomes/Dreams/README.md) | Electric Dreams hierarchies, bank stations, measured logs and art-directed groups | Fallen trees, fungal colonies, tangled banks, stone ledges and ground litter |
+| [Settlement](AsterVale/Tools/Vale/Hamlet/) | `SITES`, door orientation, wheel side, water elevation and delivery routes | Occupied houses, workshops, gardens, moving parts, lighting and witnesses to trade |
+| [Play](AsterVale/Plugins/RuralExplorer/Source/RuralExplorer/Private/) | Named markers, gameplay components and [local or server history](AsterVale/Tools/Vale/Life/README.md) | Walking, travel, swimming, weather, the working day and consequences of earlier visits |
 
 ## How the Epic systems connect
 
-**Water owns the survey.** [Epic Water](https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine) generates the spline geometry, surface queries and water mesh. Build the water actors first, then read their splines and carve the bed in the regional height field. A second independent Landscape carving pass would cut the channel twice. Supply the width across both banks, depth and speed at each river station. Split a free fall into two water bodies with a matching lip and pool. The waterfall surface and local contact effects use project materials. The [runtime notes](RuralAustralia/Tools/Vale/Water/README.md) distinguish those effects from the buoyancy, water queries and Niagara interaction solver.
+**Water owns the survey.** [Epic Water](https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine) generates the spline geometry, surface queries and water mesh. Build the water actors first, then read their splines and carve the bed in the regional height field. A second independent Landscape carving pass would cut the channel twice. Supply the width across both banks, depth and speed at each river station. Split a free fall into two water bodies with a matching lip and pool. The waterfall surface and local contact effects use project materials. The [runtime notes](AsterVale/Tools/Vale/Water/README.md) distinguish those effects from the buoyancy, water queries and Niagara interaction solver.
 
 **The biome stamps are editor output.** Aster uses 16 padded tiles in one persistent level. The [PCG Biome Core and Sample](https://dev.epicgames.com/documentation/en-us/unreal-engine/procedural-content-generation-pcg-biome-core-and-sample-plugins-quick-start-guide-in-unreal-engine) Trees and Rocks sampler derivatives feed the local and global Epic graphs. `BP_PCGBiomeVolume` and `BP_PCGBiomeSpline` supply biome data. `LocalBiomeCore` evaluates local choices. `BP_PCGBiomeCore` spawns instances. The editor bridge waits for generation before detaching the result with Clear PCG Link and clipping the overlap. This retains the real instances at cook time without starting a generation job when a player arrives. Keep the independent `asset_scope` for experimental copies.
 
@@ -35,7 +35,7 @@ A measured nurse log opens a canopy gap and carries bracket fungi. A bank assemb
 Run from the checkout root in PowerShell. Use [the Mac workflow](MAC.md) for Apple Silicon. Keep one editor writer at a time. Close the GUI editor before running the headless editor. Use a hydrated private Content checkout and the matching installed vendor plugins. `-Render` means offscreen commandlet rendering. Landscape merging, PCG textures and graph evaluation require it.
 
 ```powershell
-$tools = '.\RuralAustralia\Tools\Vale'
+$tools = '.\AsterVale\Tools\Vale'
 $python = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe"
 .\Build.ps1 -Check
 .\Build.ps1 -EditorOnly
@@ -43,7 +43,7 @@ $python = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\ThirdParty\Python3
 & "$tools\Run.ps1" -Script assemble.py -Render -Label Readback -Extra '-ValePass=verify'
 ```
 
-Verify the stored Landscape and inputs **before** editing. `verify` reloads the regional map, checks markers, products and transforms and refreshes the survey and walking test files under `RuralAustralia/Saved/Vale`. It leaves the map untouched. A changed input is expected to fail this test until regenerated. Read the log for the first divergence. The commandlet backs up affected regional maps under `Saved/Vale/Before` before a write. Before editing a kit, also preserve the relevant private assets and their materials. Several kits have their own backup folders. Keep backups until the Windows build has passed.
+Verify the stored Landscape and inputs **before** editing. `verify` reloads the regional map, checks markers, products and transforms and refreshes the survey and walking test files under `AsterVale/Saved/Vale`. It leaves the map untouched. A changed input is expected to fail this test until regenerated. Read the log for the first divergence. The commandlet backs up affected regional maps under `Saved/Vale/Before` before a write. Before editing a kit, also preserve the relevant private assets and their materials. Several kits have their own backup folders. Keep backups until the Windows build has passed.
 
 ### River or shoreline
 
@@ -73,11 +73,11 @@ Use `& "$tools\Run.ps1" -Script assemble.py -Render -Label MyEdit -Extra '-ValeP
 | `sound` / `sky` / `ridge` / `flight` | Change one of the atmosphere, horizon or invertebrate layers. |
 | `features` | Refresh the ground, built features and composition while iterating. Follow with `ecology` after terrain or clearance changes. |
 
-The `base` pass is for initial construction. Use `all` when producing a player map. Rebuilding the landscape material uses `-RefreshSurface`. For crossing geometry, include `-RefreshCrossings`. For changes to the ridge mesh or its material, include `-RefreshRidge`. Look up the corresponding switches in [assemble.py](RuralAustralia/Tools/Vale/assemble.py) for other kits. Confirm the last line says the selected pass completed and check `Saved/Vale/Region.json`. Validate the settings and cook list again before packaging.
+The `base` pass is for initial construction. Use `all` when producing a player map. Rebuilding the landscape material uses `-RefreshSurface`. For crossing geometry, include `-RefreshCrossings`. For changes to the ridge mesh or its material, include `-RefreshRidge`. Look up the corresponding switches in [assemble.py](AsterVale/Tools/Vale/assemble.py) for other kits. Confirm the last line says the selected pass completed and check `Saved/Vale/Region.json`. Validate the settings and cook list again before packaging.
 
 ## Repeat the bend experiment
 
-Work from a verified main level. This example deliberately changes the fifth station on Low Water at X = −354 m, moving it east from Y = 46 m to Y = 62 m. The flow, depth, width and seed 41729 remain constant. [bend_study.py](RuralAustralia/Tools/Vale/bend_study.py) saves a separate map and survey material under `/Game/Vale/Studies` with the scoped biome assets in `/Game/Vale/Biomes/LowWaterStudy`. It checks the source hashes again at the end. Keep those study packages out of the cook list.
+Work from a verified main level. This example deliberately changes the fifth station on Low Water at X = −354 m, moving it east from Y = 46 m to Y = 62 m. The flow, depth, width and seed 41729 remain constant. [bend_study.py](AsterVale/Tools/Vale/bend_study.py) saves a separate map and survey material under `/Game/Vale/Studies` with the scoped biome assets in `/Game/Vale/Biomes/LowWaterStudy`. It checks the source hashes again at the end. Keep those study packages out of the cook list.
 
 ```powershell
 & "$tools\Run.ps1" -Script bend_study.py -Render -Label BendStudy
@@ -85,7 +85,7 @@ Work from a verified main level. This example deliberately changes the fifth sta
 & "$tools\Review.ps1" -Label NewBend -Study -Test '-ValeReaches'
 ```
 
-Read `Saved/Vale/LowWaterStudy.json`. The result must show nonempty changes in both PCG output and bank compositions, identical local, reopened and full tile results, and unchanged landmarks. Compare `Vale_Study_02.png` for the shifting bank and `Vale_Study_05.png` for the upstream control. The original measurements and later revisions are recorded in [the progress log](PROGRESS.md). Add further matching pairs to [shots.json](RuralAustralia/Tools/Vale/shots.json), using different review labels to preserve earlier captures. Run `& $python -B "$tools\album.py" --final` after collecting every listed frame.
+Read `Saved/Vale/LowWaterStudy.json`. The result must show nonempty changes in both PCG output and bank compositions, identical local, reopened and full tile results, and unchanged landmarks. Compare `Vale_Study_02.png` for the shifting bank and `Vale_Study_05.png` for the upstream control. The original measurements and later revisions are recorded in [the progress log](PROGRESS.md). Add further matching pairs to [shots.json](AsterVale/Tools/Vale/shots.json), using different review labels to preserve earlier captures. Run `& $python -B "$tools\album.py" --final` after collecting every listed frame.
 
 ## Reuse in another valley
 
@@ -110,7 +110,7 @@ For a new settlement give the renderer a `SITES` plan and let `weirfold.build` p
 & "$tools\Proof.ps1" -Group All -VerifyDefaults
 ```
 
-Use `-VerifyDefaults` for a 4K Balanced / 60 FPS profile. Omit it for intentionally different saved settings. The suite uses `Builds/Preview/RuralAustralia.exe` and separate test histories. For example, `-Tag LatePass -Group Terrain,Tour,River` runs the capsule sweep, the eight arrivals and the water tests. Use fresh tags when repeating a suite. Never run two instances in the same profile at once. The offscreen camera checks use a controlled time of day. The restart tests use a numbered series. The optional temporary authority in the boot test runs on loopback and needs no external model.
+Use `-VerifyDefaults` for a 4K Balanced / 60 FPS profile. Omit it for intentionally different saved settings. The suite uses `Builds/Preview/AsterVale.exe` and separate test histories. For example, `-Tag LatePass -Group Terrain,Tour,River` runs the capsule sweep, the eight arrivals and the water tests. Use fresh tags when repeating a suite. Never run two instances in the same profile at once. The offscreen camera checks use a controlled time of day. The restart tests use a numbered series. The optional temporary authority in the boot test runs on loopback and needs no external model.
 
 Inspect the images as well as the pass markers. Look at the first-person view, camera changes while paused, near and far water, submerged masonry, bank transitions, tower silhouettes, moving people, route edges and field boundaries. `frames.py` checks the actual NGX source and destination, the live cap, eight seven-second samples and wall-clock outliers. This is a fixed-view workload. The continuous walk, audio mixes, weather and cold startup checks cover different conditions.
 

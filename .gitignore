@@ -2,9 +2,9 @@
 /Builds/
 /Play/
 # Content is a private submodule. Keep loose assets and vendor SDKs out of public Git.
-/RuralAustralia/Content/
-/RuralAustralia/Plugins/DLSS/
-/RuralAustralia/Plugins/StreamlineNGXCommon/
+/AsterVale/Content/
+/AsterVale/Plugins/DLSS/
+/AsterVale/Plugins/StreamlineNGXCommon/
 *.uasset
 *.umap
 *.ubulk
@@ -16,7 +16,7 @@ Binaries/
 DerivedDataCache/
 Intermediate/
 Saved/
-/RuralAustralia/Build/*/FileOpenOrder/
+/AsterVale/Build/*/FileOpenOrder/
 *.pak
 *.ucas
 *.utoc

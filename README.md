@@ -1,6 +1,8 @@
 # Aster Vale
 
-Start **`Play/RuralAustralia.exe`** on Windows. Keep the whole `Play` directory together. The executable retains its original name for saved settings and Windows Firewall. The game runs offline without Unreal Editor.
+Start **`Play/AsterVale.exe`** on Windows. Keep the whole `Play` directory together. The game runs offline without Unreal Editor.
+
+If you have a shortcut to an earlier release, point it to `Play/AsterVale.exe`. The Windows build script carries settings and saved games forward from the previous installation and keeps that installation in `Builds/<id>/PreviousPlay`.
 
 You arrive on the millrace below Bell Bridge. Follow the east bank past the mill to Seven Veils, or take the bridge to Greenbank. On the way back, look for a second tower out on the Mere. The stumps beside the jetty mark the course of a road that used to cross dry land.
 
@@ -44,22 +46,24 @@ A new world opens at 08:20 on a spring morning. Press **3** for Greenbank. Visit
 
 Ask Nell what the river is doing. The first afternoon storm raises the river and interrupts the low crossing. Watch the barrier, waterwheel, stores and Bell Bridge. Residents can fund and install lights there even if you leave them to it.
 
-The simulation follows the saved clock and accounts for time away when you return. The local world lives in `Play/RuralAustralia/Saved/SaveGames`. Keep that directory with its backup files. Default play needs no external model or account. The [resident and server guide](RuralAustralia/Tools/Vale/Life/README.md) explains the optional local authority and how to opt into hosted conversations. It also describes the limits on what a reply can change.
+The simulation follows the saved clock and accounts for time away when you return. The local world lives in `Play/AsterVale/Saved/SaveGames`. Keep that directory with its backup files. Default play needs no external model or account. The [resident and server guide](AsterVale/Tools/Vale/Life/README.md) explains the optional local authority and how to opt into hosted conversations. It also describes the limits on what a reply can change.
 
 ## Building the game
 
-The public checkout contains source and configuration. The private Git LFS submodule at `RuralAustralia/Content` holds Unreal packages, including the sample dependencies. Use a matching pair of source and asset revisions. Keep the engine, licensed samples, vendor plugins, credentials, player data and packaged games outside public history.
+The public checkout contains source and configuration. The private Git LFS submodule at `AsterVale/Content` holds Unreal packages, including the sample dependencies. Use a matching pair of source and asset revisions. Keep the engine, licensed samples, vendor plugins, credentials, player data and packaged games outside public history.
 
 On a **fresh checkout** with Git LFS installed and private access configured, run
 
 ```sh
 git lfs install
-git submodule update --init -- RuralAustralia/Content
-git -C RuralAustralia/Content lfs pull
-git -C RuralAustralia/Content lfs fsck
+git submodule update --init -- AsterVale/Content
+git -C AsterVale/Content lfs pull
+git -C AsterVale/Content lfs fsck
 ```
 
 Preserve local asset edits before changing submodule revisions. Push private asset commits first. Only then update the public submodule pointer.
+
+The Unreal project is [AsterVale/AsterVale.uproject](AsterVale/AsterVale.uproject). When updating a checkout that predates the rename, initialize the submodule at the new path. Git leaves local files behind in the previous directory. On Windows, keep your local `DLSS` and `StreamlineNGXCommon` plugins under `AsterVale/Plugins` and the SDK under `AsterVale/Saved/DLSS/NetFxSdk`. Rebuild the editor modules with `.\Build.ps1 -EditorOnly`.
 
 * [Quick reference](VALE-INDEX.md) lists the commands for build status, settlement studies, resident replay and checks.
 * [Build and test instructions](AGENTS.md) cover UE 5.9, the local DLSS plugins, preview testing and publication.

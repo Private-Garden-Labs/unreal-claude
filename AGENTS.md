@@ -9,22 +9,22 @@ starting unrelated improvements.
 For Apple Silicon builds follow `MAC.md` and use `bash Build-Mac.sh --verify`.
 The Windows packaging and publication steps below apply only to Windows.
 Keep both platforms working. The public GitHub repo contains source only.
-Keep Unreal content in the private Git LFS submodule at `RuralAustralia/Content`.
-Run `git submodule update --init -- RuralAustralia/Content` on a fresh checkout
+Keep Unreal content in the private Git LFS submodule at `AsterVale/Content`.
+Run `git submodule update --init -- AsterVale/Content` on a fresh checkout
 with Git LFS installed. Push private asset commits before updating the public
 submodule pointer. Keep vendor plugins, builds and local data out of Git.
 
 Keep this a standalone Windows exploration game. The user launches
-`Play/RuralAustralia.exe` without opening Unreal Editor. Keep the whole
+`Play/AsterVale.exe` without opening Unreal Editor. Keep the whole
 `Play/` folder together.
 
 ## Editing
 
-- Work from `RuralAustralia/RuralAustralia.uproject` and its sibling
+- Work from `AsterVale/AsterVale.uproject` and its sibling
   `Content/`, `Config/` and `Plugins/` directories. Unreal Engine 5.9 is
   installed at `%USERPROFILE%\Epic Games\UE_5.9`.
 - Use Unreal's headless Python tools for routine scene edits. Start with
-  `RuralAustralia/Tools/Vale/Run.ps1` and the workflow in `VALE.md`.
+  `AsterVale/Tools/Vale/Run.ps1` and the workflow in `VALE.md`.
   Run `.\Build.ps1 -EditorOnly` after changing local modules, with no editor
   or game instance using those binaries. No MCP server is required.
 - Aster Vale uses Epic Water, PCG Biome Core and Sample, and Electric Dreams.
@@ -49,7 +49,7 @@ Keep this a standalone Windows exploration game. The user launches
   `/Game/Vale/Regions/L_AsterVale`. Keep 1–8 aligned with the named stops in
   `basin.py`, the survey, `ExplorerViewport.cpp` and `DefaultInput.ini`.
   All stops are places on that same map. Tab opens the full survey.
-- Epic's UE 5.9 Game Animation Sample is integrated in RuralAustralia.
+- Epic's UE 5.9 Game Animation Sample is integrated in AsterVale.
   Keep `/Game/Blueprints/GM_Sandbox` and its `SandboxCharacter_CMC` pawn,
   `PC_Sandbox`, motion matching and `IMC_Sandbox` input. Keep
   `DDCvar.PawnClass` at 0. Match the game mode's visual list to the
@@ -67,7 +67,7 @@ Keep this a standalone Windows exploration game. The user launches
   in the reference pose, excluding hair. Keep its capsule half-height
   at 94 cm. Preserve the other two presets' proportions. Check these
   settings and both game mode class lists after any
-  sample update. See `RuralAustralia/Tools/Vale/verify_preset.py`.
+  sample update. See `AsterVale/Tools/Vale/verify_preset.py`.
 - Check every arrival in packaged gameplay. Also test the crossings,
   water entry and exit, residents and the continuous walk after layout changes.
   Preserve the player's settings, save history and backups. Never use a
@@ -85,16 +85,16 @@ Keep this a standalone Windows exploration game. The user launches
   The `[RuralExplorer]` section stores DLSS, ShowFPS and Character. Preserve
   explicit player choices on subsequent builds. Update project defaults in
   `Config/` and check for overrides in
-  `Play/RuralAustralia/Saved/Config/Windows/GameUserSettings.ini`.
+  `Play/AsterVale/Saved/Config/Windows/GameUserSettings.ini`.
 
 ## Packaging and verification
 
 - From the workspace root run `.\Build.ps1 -Check` to inspect the project
   and config hashes, then `.\Build.ps1` to package Win64 Development from
-  `RuralAustralia/RuralAustralia.uproject`. The old `Saved/DLSS/Build-DLSS.ps1`
-  forwards to this script. Keep the SDK under `RuralAustralia/Saved/DLSS/NetFxSdk`.
+  `AsterVale/AsterVale.uproject`. The old `Saved/DLSS/Build-DLSS.ps1`
+  forwards to this script. Keep the SDK under `AsterVale/Saved/DLSS/NetFxSdk`.
   The nested `Saved/DLSS/Project` is an outdated experiment.
-- Launch `Builds/Preview/RuralAustralia.exe` and test changed behavior.
+- Launch `Builds/Preview/AsterVale.exe` and test changed behavior.
   Keep this test path stable for Windows Firewall. The build ID is in
   `Builds/Preview/BuildId.txt`. A later build moves an unpublished preview
   back to `Builds/<id>/Windows` before replacing it.
@@ -106,10 +106,10 @@ Keep this a standalone Windows exploration game. The user launches
 - For graphics changes, verify the runtime log shows a DLSS feature with
   `NGXPerfQuality=Balanced(1)` and a 3840×2160 destination. Query
   `t.MaxFPS` in the running build to confirm the cap. Report any untested changes.
-- Use `RuralAustralia/Tools/Vale/Review.ps1 -Preview` for individual game
+- Use `AsterVale/Tools/Vale/Review.ps1 -Preview` for individual game
   checks or `Proof.ps1` for a suite. Compare real game frames at matching
   viewpoints. The gallery and catalogue are local reports in
-  `RuralAustralia/Saved/Vale`. Refresh the registry, package audit, catalogue
+  `AsterVale/Saved/Vale`. Refresh the registry, package audit, catalogue
   and `PROGRESS.md` when their inputs change.
 - Never store service credentials in the client or package. Keep provider
   requests opt-in and server-side. The current offline simulation and the

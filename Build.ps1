@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = $PSScriptRoot
-$source = Join-Path $root 'RuralAustralia'
-$project = (Get-Item -LiteralPath (Join-Path $source 'RuralAustralia.uproject')).FullName
+$source = Join-Path $root 'AsterVale'
+$project = (Get-Item -LiteralPath (Join-Path $source 'AsterVale.uproject')).FullName
 $scratch = Join-Path $source 'Saved\DLSS'
 $version = (Get-Content -Raw -LiteralPath $project | ConvertFrom-Json).EngineAssociation
 $ue = Join-Path $env:USERPROFILE "Epic Games\UE_$version"
@@ -45,7 +45,7 @@ function Set-PreviewBuild {
     Assert-BuildDirectory $stage
     $current = Get-PreviewId
     if ($current) {
-        if (Get-Process -Name RuralAustralia -ErrorAction SilentlyContinue | Where-Object { !$_.Path -or $_.Path.StartsWith("$preview\", [StringComparison]::OrdinalIgnoreCase) }) {
+        if (Get-Process -Name AsterVale -ErrorAction SilentlyContinue | Where-Object { !$_.Path -or $_.Path.StartsWith("$preview\", [StringComparison]::OrdinalIgnoreCase) }) {
             throw 'Close the preview game before replacing it.'
         }
         $previous = Join-Path $root "Builds\$current"
@@ -63,11 +63,23 @@ function Get-ProjectSettings {
         '{0} {1}' -f (Get-FileHash -LiteralPath $item.FullName).Hash, $item.FullName.Substring($source.Length+1)
     }
 }
+function Get-InstalledGame {
+    # A previous release can have a different bootstrap and save directory.
+    # Match the bootstrap to its packaged binary, ignoring unrelated tools.
+    if (!(Test-Path -LiteralPath $play)) { return 'AsterVale' }
+    $games = @(Get-ChildItem -LiteralPath $play -Filter '*.exe' -File | Where-Object {
+        Test-Path -LiteralPath "$play\$($_.BaseName)\Binaries\Win64\$($_.Name)" -PathType Leaf
+    })
+    if ($games.Count -gt 1) { throw "Multiple game installations in $play" }
+    if ($games.Count) { return $games[0].BaseName }
+    return 'AsterVale'
+}
 function Copy-PlayerData {
+    $installed = Get-InstalledGame
     foreach ($folder in 'Config','SaveGames') {
-        $from = Join-Path $play "RuralAustralia\Saved\$folder"
+        $from = Join-Path $play "$installed\Saved\$folder"
         if (!(Test-Path -LiteralPath $from)) { continue }
-        $to = Join-Path $stage "RuralAustralia\Saved\$folder"
+        $to = Join-Path $stage "AsterVale\Saved\$folder"
         foreach ($file in Get-ChildItem -LiteralPath $from -File -Recurse -Force) {
             $dest = Join-Path $to $file.FullName.Substring($from.Length+1)
             $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $dest))
@@ -79,27 +91,28 @@ function Copy-PlayerData {
     }
 }
 function Test-Package {
-    $null = Get-Item -LiteralPath "$stage\RuralAustralia.exe","$stage\RuralAustralia\Binaries\Win64\RuralAustralia.exe","$stage\RuralAustralia\Content\Paks"
+    $null = Get-Item -LiteralPath "$stage\AsterVale.exe","$stage\AsterVale\Binaries\Win64\AsterVale.exe","$stage\AsterVale\Content\Paks"
     if (Compare-Object (Get-Content -LiteralPath $stamp) (Get-ProjectSettings)) { throw 'Project settings changed. Rebuild before publishing.' }
 }
 function Publish-Build {
     Test-Package
-    if (Get-Process -Name RuralAustralia -ErrorAction SilentlyContinue) { throw 'Close Aster Vale before publishing.' }
+    $installed = Get-InstalledGame
+    if (Get-Process -Name AsterVale,$installed -ErrorAction SilentlyContinue) { throw 'Close Aster Vale before publishing.' }
     foreach ($path in @("$root\Builds",$archive,$stage,$play)) { Assert-BuildDirectory $path }
     if (Test-Path -LiteralPath $backup) { throw "Backup already exists at $backup" }
     # Keep test screenshots, logs and any test-only overrides outside the published game.
-    $testData = Join-Path $stage 'RuralAustralia\Saved'
+    $testData = Join-Path $stage 'AsterVale\Saved'
     if (Test-Path -LiteralPath $testData) {
         $tested = Get-Item -LiteralPath $testData
         $testArchive = Join-Path $archive 'TestSaved'
         if ($tested.FullName -ne $testData -or ($tested.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            ((Get-Item -LiteralPath "$stage\RuralAustralia").Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            ((Get-Item -LiteralPath "$stage\AsterVale").Attributes -band [IO.FileAttributes]::ReparsePoint) -or
             (Test-Path -LiteralPath $testArchive)) { throw "Check staged data at $testData" }
         Move-Item -LiteralPath $testData -Destination $testArchive
         # Prime first play with this build's graphics pipeline descriptors.
         # An interrupted UE cache write leaves a journal. Keep every other
         # preview file, including test worlds, in TestSaved.
-        $cacheName = 'RuralAustralia_PCD3D_SM6.upipelinecache'
+        $cacheName = 'AsterVale_PCD3D_SM6.upipelinecache'
         $cache = Join-Path $testArchive $cacheName
         if ((Test-Path -LiteralPath $cache -PathType Leaf) -and !(Test-Path -LiteralPath "$cache.jnl")) {
             $entry = Get-Item -LiteralPath $cache
@@ -118,7 +131,7 @@ function Publish-Build {
         if (!(Test-Path -LiteralPath $play)) { Move-Item -LiteralPath $backup -Destination $play }
         throw
     }
-    Write-Host "Published $play\RuralAustralia.exe. Rollback folder $backup"
+    Write-Host "Published $play\AsterVale.exe. Rollback folder $backup"
 }
 function Open-PreviewLock {
     # Keep the selected package in place from ID verification through publication.
@@ -198,4 +211,4 @@ Test-Package
 Copy-PlayerData
 $lock = Open-PreviewLock
 try { Set-PreviewBuild } finally { $lock.Dispose() }
-Write-Host "Test $preview\RuralAustralia.exe, then run .\Build.ps1 -Publish $id"
+Write-Host "Test $preview\AsterVale.exe, then run .\Build.ps1 -Publish $id"

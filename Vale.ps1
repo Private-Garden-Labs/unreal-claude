@@ -11,8 +11,8 @@ param(
     [switch]$StopOnFailure
 )
 $ErrorActionPreference='Stop'
-$tools=Join-Path $PSScriptRoot 'RuralAustralia/Tools/Vale'
-$reports=Join-Path $PSScriptRoot 'RuralAustralia/Saved/Vale'
+$tools=Join-Path $PSScriptRoot 'AsterVale/Tools/Vale'
+$reports=Join-Path $PSScriptRoot 'AsterVale/Saved/Vale'
 $python=Join-Path $env:USERPROFILE 'Epic Games/UE_5.9/Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe'
 if ($Recipe -and $Action -notin 'plan','study') { throw 'Only plan and study accept a recipe.' }
 if ($Editor -and $Action -ne 'proof') { throw 'Only proof accepts -Editor.' }

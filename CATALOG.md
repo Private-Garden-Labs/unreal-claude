@@ -1,6 +1,6 @@
 # Aster Vale field library
 
-The searchable index lives under `RuralAustralia/Saved/Vale/Library`. **Open `Library.html` in a browser**. It works offline and reads no account or credential data. Search for a mesh name, a partial Unreal path or words from a system guide. Narrow the results by type, source, dependency or package status. Each entry has a URL fragment you can bookmark.
+The searchable index lives under `AsterVale/Saved/Vale/Library`. **Open `Library.html` in a browser**. It works offline and reads no account or credential data. Search for a mesh name, a partial Unreal path or words from a system guide. Narrow the results by type, source, dependency or package status. Each entry has a URL fragment you can bookmark.
 
 Try `River`, `RootBank`, `spruce`, `weather`, `hamlet`, `lamp` or `footing`. Open a project asset to follow its shortest path from a runtime entry point. Follow **Referenced by** in the other direction to see who could be affected by an edit. For a placed biome mesh, check the layer and component counts too.
 
@@ -9,7 +9,7 @@ Try `River`, `RootBank`, `spruce`, `weather`, `hamlet`, `lamp` or `footing`. Ope
 From the repository root in PowerShell, with hydrated private content and the project editor modules built, run
 
 ```powershell
-$tools = '.\RuralAustralia\Tools\Vale'
+$tools = '.\AsterVale\Tools\Vale'
 $py = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe"
 & $py -B "$tools\Dreams\provenance.py"
 & "$tools\Run.ps1" -Script inspect_library.py
@@ -44,21 +44,21 @@ The reference walk reads configuration and C++ paths and follows registry edges.
 
 | Location | Role | Start here |
 | --- | --- | --- |
-| `/PCGBiomeCore`, `/PCGBiomeSample`, `/PCG` | Installed Epic ecosystem framework and reference inputs | [Biome rules, filters and bake](RuralAustralia/Tools/Vale/Biomes/README.md) |
-| `/Water`, `/WaterAdvanced` | Epic water surfaces, buoyancy, waves and near-field interaction | [Water scene authoring](RuralAustralia/Tools/Vale/Water/SCENE_AUTHORING.md) |
-| `/Game/PCG`, `/Game/Asmbly`, `/Game/SmartAssets`, `/Game/Megascans`, selected original audio and material packages | Private dependency closure copied at original mount paths | [Electric Dreams adaptation](RuralAustralia/Tools/Vale/Biomes/Dreams/README.md) |
-| `/Game/Vale/Biomes/Dreams` | Project graphs, typed assembly points and measured root frames | [Assembly recipes](RuralAustralia/Tools/Vale/Biomes/Dreams/palette.py) |
-| `/Game/Vale/Biomes/Botany`, `Flight` | Plant meshes, seasonal response, insect hosts | [Botany](RuralAustralia/Tools/Vale/Biomes/Botany/README.md) and [flight](RuralAustralia/Tools/Vale/Biomes/Flight/README.md) |
-| `/Game/Vale/Biomes/<scope>` | Generated definitions, tables, masks and regional graph copies | [Regional study](RuralAustralia/Tools/Vale/bend_study.py) |
+| `/PCGBiomeCore`, `/PCGBiomeSample`, `/PCG` | Installed Epic ecosystem framework and reference inputs | [Biome rules, filters and bake](AsterVale/Tools/Vale/Biomes/README.md) |
+| `/Water`, `/WaterAdvanced` | Epic water surfaces, buoyancy, waves and near-field interaction | [Water scene authoring](AsterVale/Tools/Vale/Water/SCENE_AUTHORING.md) |
+| `/Game/PCG`, `/Game/Asmbly`, `/Game/SmartAssets`, `/Game/Megascans`, selected original audio and material packages | Private dependency closure copied at original mount paths | [Electric Dreams adaptation](AsterVale/Tools/Vale/Biomes/Dreams/README.md) |
+| `/Game/Vale/Biomes/Dreams` | Project graphs, typed assembly points and measured root frames | [Assembly recipes](AsterVale/Tools/Vale/Biomes/Dreams/palette.py) |
+| `/Game/Vale/Biomes/Botany`, `Flight` | Plant meshes, seasonal response, insect hosts | [Botany](AsterVale/Tools/Vale/Biomes/Botany/README.md) and [flight](AsterVale/Tools/Vale/Biomes/Flight/README.md) |
+| `/Game/Vale/Biomes/<scope>` | Generated definitions, tables, masks and regional graph copies | [Regional study](AsterVale/Tools/Vale/bend_study.py) |
 | `/Game/Vale/Uplands`, `Materials`, `Climate` | PVE conifer, glaciated rim, scan finishes, shared material state, terrain and wetness | [Authoring guide](VALE.md) |
-| `/Game/Vale/Water`, `Sound` | Profiles, effects, swim support, mixer layers and CPU terrain data | [Water](RuralAustralia/Tools/Vale/Water/README.md), [audio](RuralAustralia/Tools/Vale/acoustics.py) |
-| `/Game/Vale/Hamlet` | Mesh and finish kit, buildings, fittings, wheel and resident clothing | [Construction rules](RuralAustralia/Tools/Vale/Hamlet/README.md) |
+| `/Game/Vale/Water`, `Sound` | Profiles, effects, swim support, mixer layers and CPU terrain data | [Water](AsterVale/Tools/Vale/Water/README.md), [audio](AsterVale/Tools/Vale/acoustics.py) |
+| `/Game/Vale/Hamlet` | Mesh and finish kit, buildings, fittings, wheel and resident clothing | [Construction rules](AsterVale/Tools/Vale/Hamlet/README.md) |
 | `/Game/PostOffice` | Retained project materials and their texture dependencies used by Weirfold | Preserve these when updating the construction kit |
-| `/Game/Blueprints`, `/Game/Characters`, `/Game/Input` | Game Animation Sample and playable presets | [Preset verification](RuralAustralia/Tools/Vale/verify_preset.py) |
-| `/Game/Vale/People`, `Travel` | Resident clips, bicycles and the survey | [Residents and persistence](RuralAustralia/Tools/Vale/Life/README.md) |
-| `/Game/Vale/Regions`, `Studies` | Player geography and separate editor experiments | [Canonical region](RuralAustralia/Tools/Vale/basin.py) |
+| `/Game/Blueprints`, `/Game/Characters`, `/Game/Input` | Game Animation Sample and playable presets | [Preset verification](AsterVale/Tools/Vale/verify_preset.py) |
+| `/Game/Vale/People`, `Travel` | Resident clips, bicycles and the survey | [Residents and persistence](AsterVale/Tools/Vale/Life/README.md) |
+| `/Game/Vale/Regions`, `Studies` | Player geography and separate editor experiments | [Canonical region](AsterVale/Tools/Vale/basin.py) |
 
-Add new guides to [systems.json](RuralAustralia/Tools/Vale/systems.json) with a real source path, relevant package prefixes, purpose, controls, second use and limits. `catalogue.py` rejects missing or duplicate guide paths. The index uses project-relative paths and can be rebuilt without a database service.
+Add new guides to [systems.json](AsterVale/Tools/Vale/systems.json) with a real source path, relevant package prefixes, purpose, controls, second use and limits. `catalogue.py` rejects missing or duplicate guide paths. The index uses project-relative paths and can be rebuilt without a database service.
 
 ## Reference projects
 

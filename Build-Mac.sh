@@ -3,8 +3,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")" && pwd -P)"
-project="$root/RuralAustralia/RuralAustralia.uproject"
-plugin="$root/RuralAustralia/Plugins/RuralExplorer"
+project="$root/AsterVale/AsterVale.uproject"
+plugin="$root/AsterVale/Plugins/RuralExplorer"
 engine="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 uat="$engine/Build/BatchFiles/RunUAT.sh"
 action="${1:-build}"
@@ -12,14 +12,14 @@ action="${1:-build}"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 case "$action" in
     build|--check|--verify|--test) ;;
-    *) die "Use bash Build-Mac.sh [--check | --verify | --test /path/to/RuralAustralia.app]" ;;
+    *) die "Use bash Build-Mac.sh [--check | --verify | --test /path/to/AsterVale.app]" ;;
 esac
 [[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]] || die "Run this script in a native Apple Silicon terminal."
 cd "$root"
 
 smoke_test() {
     local app="$1" out="$2" mode log bin
-    bin="$app/Contents/MacOS/RuralAustralia"
+    bin="$app/Contents/MacOS/AsterVale"
     [[ -x "$bin" ]] || die "Cannot find the game executable in $app."
     mkdir -p "$out"
     for mode in RuralTSR RuralNoMetalFX RuralMetalFX; do
@@ -54,26 +54,26 @@ if [[ "$action" == --test ]]; then
     exit 0
 fi
 
-content="$root/RuralAustralia/Content"
+content="$root/AsterVale/Content"
 map="$content/Vale/Regions/L_AsterVale.umap"
-[[ -s "$map" ]] || die "Missing game content. Install Git LFS and run git submodule update --init -- RuralAustralia/Content (see MAC.md)."
+[[ -s "$map" ]] || die "Missing game content. Install Git LFS and run git submodule update --init -- AsterVale/Content (see MAC.md)."
 if [[ -e "$content/.git" ]]; then
     git -C "$content" lfs version >/dev/null || die "Install Git LFS first (see MAC.md)."
     # A local migration can precede its private LFS commit. Only accept
     # packages recorded in the verified, reversible retirement archive.
-    archive="$root/RuralAustralia/Saved/Vale/Retired"
+    archive="$root/AsterVale/Saved/Vale/Retired"
     missing="$(git -C "$content" -c core.quotepath=false ls-files --deleted)"
     while IFS= read -r name; do
         [[ -z "$name" ]] && continue
         [[ -f "$archive/Packages.txt" && -s "$archive/Content/$name" ]] &&
             grep -Fxq -- "$name" "$archive/Packages.txt" ||
-            die "Missing tracked content $name. Check git -C RuralAustralia/Content status."
+            die "Missing tracked content $name. Check git -C AsterVale/Content status."
     done <<< "$missing"
 fi
 # A locally edited binary can also be marked '-' by lfs ls-files. Check actual pointer headers.
 while IFS= read -r -d '' asset; do
     if grep -aq '^version https://git-lfs.github.com/spec/v1' "$asset"; then
-        die "Unresolved LFS pointer at $asset. Run git -C RuralAustralia/Content lfs pull."
+        die "Unresolved LFS pointer at $asset. Run git -C AsterVale/Content lfs pull."
     fi
 done < <(find "$content" -name .git -prune -o -type f -size -1025c -print0)
 for file in "$uat" "$project" "$plugin/RuralExplorer.uplugin" "$plugin/Shaders/Private/PrepareMetalFX.usf" \
@@ -97,8 +97,8 @@ archive="$(mktemp -d "$root/Builds/Mac/$(date +%Y%m%d-%H%M%S).XXXXXX")"
 bash "$uat" BuildCookRun "-project=$project" -platform=Mac -clientarchitecture=arm64 \
     -clientconfig=Development -build -cook -stage -pak -iostore -package -archive \
     "-archivedirectory=$archive" -nodebuginfo -unattended -utf8output 2>&1 | tee "$archive/Build.log"
-app="$(find "$archive" -type d -name RuralAustralia.app -prune -print | head -n 1)"
-[[ -n "$app" && -x "$app/Contents/MacOS/RuralAustralia" ]] || die "No playable .app found. See $archive/Build.log"
-lipo -verify_arch arm64 "$app/Contents/MacOS/RuralAustralia"
+app="$(find "$archive" -type d -name AsterVale.app -prune -print | head -n 1)"
+[[ -n "$app" && -x "$app/Contents/MacOS/AsterVale" ]] || die "No playable .app found. See $archive/Build.log"
+lipo -verify_arch arm64 "$app/Contents/MacOS/AsterVale"
 printf 'Packaged game at %s\n' "$app"
 if [[ "$action" == --verify ]]; then smoke_test "$app" "$archive/TestSaved"; fi

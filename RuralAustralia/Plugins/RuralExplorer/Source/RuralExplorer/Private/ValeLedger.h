@@ -14,8 +14,10 @@ namespace ValeLedger
     UProceduralMeshComponent* Mount(AActor& Owner, USceneComponent* Board);
     FString Account(const FValeState& State);
     void Write(UProceduralMeshComponent& Surface, const FValeState& State);
+    void WriteMill(UProceduralMeshComponent& Surface,const FValeState& State);
 
 #if !UE_BUILD_SHIPPING
     bool Matches(UProceduralMeshComponent* Surface, const FValeState& State, const FString& LastAccount);
+    bool MillMatches(UProceduralMeshComponent* Surface,const FValeState& State);
 #endif
 }

@@ -8,96 +8,96 @@
         "title": "The walk to the mill",
         "description": "Listen for the stream to your left. The high bell tells the valley when the ford is unsafe.",
         "images": [
-          "OrielTour/01"
+          "Proof20261228020933281Tour/01"
         ],
         "labels": [
           "Win64 · stop 1"
         ],
-        "audio": "ReedListen/Ear_01"
+        "audio": "Proof20261228020933281Listen/Ear_01"
       },
       {
         "id": "seven-veils",
         "title": "Spray at Seven Veils",
         "description": "Follow the right bank past the wheel. The surface quickens just above the lower steps.",
         "images": [
-          "OrielTour/02"
+          "Proof20261228020933281Tour/02"
         ],
         "labels": [
           "Win64 · stop 2"
         ],
-        "audio": "ReedListen/Ear_02"
+        "audio": "Proof20261228020933281Listen/Ear_02"
       },
       {
         "id": "greenbank",
         "title": "The farmer’s lane",
         "description": "The dry ground at Greenbank carries the first crops, a footpath into Greywood and Iona’s route to market.",
         "images": [
-          "OrielTour/03"
+          "Proof20261228020933281Tour/03"
         ],
         "labels": [
           "Win64 · stop 3"
         ],
-        "audio": "ReedListen/Ear_03"
+        "audio": "Proof20261228020933281Listen/Ear_03"
       },
       {
         "id": "weirfold",
         "title": "Bell Bridge",
         "description": "The stone span stays open at high water. Across the river, the houses face the sun and the covered exchange.",
         "images": [
-          "OrielTour/04"
+          "Proof20261228020933281Tour/04"
         ],
         "labels": [
           "Win64 · stop 4"
         ],
-        "audio": "ReedListen/Ear_04"
+        "audio": "Proof20261228020933281Listen/Ear_04"
       },
       {
         "id": "greywood",
         "title": "Under the canopy",
         "description": "Follow the worn bank into the woods. Narrow branches catch the sun above the steepest turn.",
         "images": [
-          "OrielTour/05"
+          "Proof20261228020933281Tour/05"
         ],
         "labels": [
           "Win64 · stop 5"
         ],
-        "audio": "ReedListen/Ear_05"
+        "audio": "Proof20261228020933281Listen/Ear_05"
       },
       {
         "id": "mere",
         "title": "A bell above the Mere",
         "description": "The tower beyond the landing marks a drowned road. Swim towards it to see the remains of the orchard.",
         "images": [
-          "OrielTour/06"
+          "Proof20261228020933281Tour/06"
         ],
         "labels": [
           "Win64 · stop 6"
         ],
-        "audio": "ReedListen/Ear_06"
+        "audio": "Proof20261228020933281Listen/Ear_06"
       },
       {
         "id": "snipe",
         "title": "A bend in Snipe Fen",
         "description": "A sheltered backwater fills the old channel. Listen at the edge for the wetland chorus.",
         "images": [
-          "OrielTour/07"
+          "Proof20261228020933281Tour/07"
         ],
         "labels": [
           "Win64 · stop 7"
         ],
-        "audio": "ReedListen/Ear_07"
+        "audio": "Proof20261228020933281Listen/Ear_07"
       },
       {
         "id": "crag",
         "title": "The climb to Bell Crag",
         "description": "From the stone marker, trace the catchment from the pass to the Mere. The ground falls away behind the foreground ledge.",
         "images": [
-          "OrielTour/08"
+          "Proof20261228020933281Tour/08"
         ],
         "labels": [
           "Win64 · stop 8"
         ],
-        "audio": "ReedListen/Ear_08"
+        "audio": "Proof20261228020933281Listen/Ear_08"
       }
     ]
   },
@@ -110,7 +110,7 @@
         "title": "Through the drowned arch",
         "description": "The gable lines up with the gap under the old bridge. Its missing roof lets the sunlight in.",
         "images": [
-          "ReedBed/Deep_01"
+          "Proof20261228020933281Bed/Deep_01"
         ],
         "labels": [
           "Underwater"
@@ -121,7 +121,7 @@
         "title": "The fruit mill",
         "description": "A broken stone trough stands inside the old presshouse. The roller would have crushed the pears before pressing.",
         "images": [
-          "ReedBed/Deep_04"
+          "Proof20261228020933281Bed/Deep_04"
         ],
         "labels": [
           "Underwater"
@@ -132,7 +132,7 @@
         "title": "The last turn of the screw",
         "description": "Look for the remains of both wooden threads in the corner opposite the circular mill.",
         "images": [
-          "ReedBed/Deep_05"
+          "Proof20261228020933281Bed/Deep_05"
         ],
         "labels": [
           "Underwater"
@@ -143,7 +143,7 @@
         "title": "A different light",
         "description": "Duck below the reeds in Snipe Fen. Sun reaches the bed here more easily than in the depths of the Mere.",
         "images": [
-          "ReedBed/Deep_16"
+          "Proof20261228020933281Bed/Deep_16"
         ],
         "labels": [
           "Underwater"
@@ -160,42 +160,202 @@
         "title": "The storm arrives",
         "description": "Compare the dry approach with the same ford in the afternoon rain. The barrier falls once the water reaches the road.",
         "images": [
-          "ReedRain/Weather_01",
-          "ReedRain/Weather_03"
+          "Proof20261228020933281Rain/Weather_01",
+          "Proof20261228020933281Rain/Weather_03"
         ],
         "labels": [
           "Before",
           "Closed"
         ],
-        "audio": "ReedRain/Front_03"
+        "audio": "Proof20261228020933281Rain/Front_03"
       },
       {
         "id": "high-water",
         "title": "The road disappears",
         "description": "At the crest the barriers on opposite banks mark the submerged road. The villagers cross at Bell Bridge.",
         "images": [
-          "ReedRain/Weather_02",
-          "ReedRain/Weather_05"
+          "Proof20261228020933281Rain/Weather_02",
+          "Proof20261228020933281Rain/Weather_05"
         ],
         "labels": [
           "Rising",
           "Flood"
         ],
-        "audio": "ReedRain/Front_05"
+        "audio": "Proof20261228020933281Rain/Front_05"
       },
       {
         "id": "storm-light",
         "title": "Light after the rain",
         "description": "The sun catches water in the wheel tracks on the earlier walk back to Millrace. At night the lights behind the windows take over.",
         "images": [
-          "ReedRain/Weather_07",
-          "ReedRain/Weather_09"
+          "Proof20261228020933281Rain/Weather_07",
+          "Proof20261228020933281Rain/Weather_09"
         ],
         "labels": [
           "Dusk",
           "Moonlight"
         ],
-        "audio": "ReedRain/Front_09"
+        "audio": "Proof20261228020933281Rain/Front_09"
+      },
+      {
+        "id": "greywash-arrival",
+        "title": "Two ways to reach the spring",
+        "description": "The dry walk crosses the low ford. In heavy rain the barrier closes and the longer walk takes Bell Bridge. Both lead here, to the spring under Greywash.",
+        "images": [
+          "Proof20261228020933281Spring/Route08_Stop1",
+          "Proof20261228024908533Spate/Route08_Stop1"
+        ],
+        "labels": [
+          "Ford open",
+          "Flood · via Bell Bridge"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Tom’s promise",
+    "packaged": true,
+    "entries": [
+      {
+        "id": "mill-start",
+        "title": "Before the delivery",
+        "description": "In this fresh world the slate shows two sacks of grain and five measures of flour. The white sack catches flour. The open wooden hopper beside it takes grain.",
+        "images": [
+          "Proof20261228020933281Town/Life_27"
+        ],
+        "labels": [
+          "Threadmill · starting stores"
+        ]
+      },
+      {
+        "id": "mill-sack",
+        "title": "A delivery at the loading platform",
+        "description": "The sack came from Greenbank. Watch the top of the stack as Tom accepts it.",
+        "images": [
+          "Proof20261228020933281Mill1/MillHandoff"
+        ],
+        "labels": [
+          "Day 1 · Weirfold"
+        ]
+      },
+      {
+        "id": "mill-promise",
+        "title": "When will the stones turn?",
+        "description": "Tom checks the ford, the feed and the stores before promising to grind. His answer sets a time to come back.",
+        "images": [
+          "Proof20261228020933281Mill1/MillPromise"
+        ],
+        "labels": [
+          "Day 1 · Tom’s plan"
+        ]
+      },
+      {
+        "id": "mill-lift",
+        "title": "Two hands on the sack",
+        "description": "At the appointed time Tom lifts the sack from the platform and takes it through the doorway.",
+        "images": [
+          "Proof20261228020933281Mill1/MillLift"
+        ],
+        "labels": [
+          "Threadmill · pickup"
+        ]
+      },
+      {
+        "id": "mill-pour",
+        "title": "Into the elevator",
+        "description": "The low hopper receives the grain. The flour sack under the separate chute stays in place.",
+        "images": [
+          "Proof20261228020933281Mill1/MillPour"
+        ],
+        "labels": [
+          "Threadmill · intake"
+        ]
+      },
+      {
+        "id": "mill-hoist",
+        "title": "Over the upper pulley",
+        "description": "Watch the cups reach the top. Grain slides down the wooden chute and falls into the hopper over the stone.",
+        "images": [
+          "Proof20261228020933281Mill1/MillHoist"
+        ],
+        "labels": [
+          "Threadmill · discharge"
+        ]
+      },
+      {
+        "id": "mill-balance",
+        "title": "Two mornings at the mill",
+        "description": "The slate follows the village accounts. Drag the divider left across the chalk figures. Six measures after the first batch become seven on the next visit.",
+        "images": [
+          "Proof20261228020933281Mill1/MillBalance",
+          "Proof20261228020933281Mill2/MillBalance"
+        ],
+        "labels": [
+          "After the batch",
+          "Next morning"
+        ]
+      },
+      {
+        "id": "mill-return",
+        "title": "A day away",
+        "description": "For this test a day passes between launches. Tom remembers the delivery and tells you what remains in the mill.",
+        "images": [
+          "Proof20261228020933281Mill2/MillReturn"
+        ],
+        "labels": [
+          "Day 2 · Tom’s reply"
+        ]
+      },
+      {
+        "id": "grain-delivered",
+        "title": "Word reaches Greenbank",
+        "description": "In a separate three-visit test, Iona hears that the grain reached Tom. Return to her field after helping with the delivery.",
+        "images": [
+          "Proof20261228020933281Talk3/Meeting3"
+        ],
+        "labels": [
+          "Greenbank · a later visit"
+        ]
+      },
+      {
+        "id": "mill-rain",
+        "title": "Through the rain",
+        "description": "The yard is exposed to the storm. Inside the doorway, the roof keeps rain off the grain as Tom tips the sack.",
+        "images": [
+          "Proof20261228020933281Market2/Market2_Chute"
+        ],
+        "labels": [
+          "Wet morning · Threadmill"
+        ]
+      },
+      {
+        "id": "river-reply",
+        "title": "A question for Nell",
+        "description": "Ask the warden about her plans. This controlled demonstration checks a fixed local reply against the recorded decision.",
+        "images": [
+          "Proof20261228020933281Answer/Answer"
+        ],
+        "labels": [
+          "Riverbank · local test"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Inside the mill · development comparison",
+    "entries": [
+      {
+        "id": "mill-refit",
+        "title": "Where did the grain go?",
+        "description": "On the first visit Tom poured into another sack. From the same spot, find the receiving grate, the grain elevator and the separate flour sack.",
+        "images": [
+          "Proof20261228011900550Mill1/MillPour",
+          "Proof20261228015801517Mill1/MillPour"
+        ],
+        "labels": [
+          "Before · bag to bag",
+          "After · elevator intake"
+        ]
       }
     ]
   },

@@ -176,6 +176,11 @@ class Authority:
                     question = bool(request["words"]) or request.get("intent") == "talk"
                     trip = request.get("trip", 0)
                     line, events = self.kernel.apply(state, person=person, question=question, protect=trip)
+                    # Handovers are an exchange of goods. Leave the local
+                    # miller's decision and budget for the separate question.
+                    if ask and self.reasoner.provider.name == "miller":
+                        ask = (person == "tom" and question and not trip and
+                               request["words"] == "What are you planning today?")
                     if trip:
                         if events:
                             self.persist(state, events)

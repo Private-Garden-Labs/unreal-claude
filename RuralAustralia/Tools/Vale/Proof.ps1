@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)]
     [ValidateSet('Boot','Terrain','Sound','Village','People','River','Tour','Profile','Journey','Gallery','All','Pressure','OriginalSky','Fen','Spring','Gully','Spate','Chamber',
-                 'Input','Cycling','Market','Weather','Scenery','Gorge','Household','Drowned','Riverbed','Authority','Flock','Swifts','Dry','Autumn','Belfry','Workers','Boughs','Layers')]
+                 'Input','Cycling','Market','Weather','Scenery','Gorge','Household','Drowned','Riverbed','Authority','Flock','Swifts','Dry','Autumn','Belfry','Workers','Boughs','Layers','Miller','MillServer','Reply')]
     [string[]]$Group,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag='',
     [ValidateRange(1,999999997)][int]$Series=(Get-Random -Minimum 1 -Maximum 999999997),
@@ -28,8 +28,26 @@ $version=(Get-Content "$project\RuralAustralia.uproject" -Raw|ConvertFrom-Json).
 $python=Join-Path $env:USERPROFILE "Epic Games\UE_$version\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe"
 $homeReview=Join-Path $project 'Saved\Vale\Review'
 if (!$Tag) { $Tag='Win'+$build }
-if ($Group -contains 'All') { $Group=@('Boot','Terrain','Tour','River','Dry','People','Workers','Fen','Sound','Village','Gallery','Autumn','Flock','Swifts','Belfry','Journey','Spring','Spate','Chamber','Profile') }
+if ($Group -contains 'All') { $Group=@('Boot','Terrain','Tour','River','Dry','People','Miller','MillServer','Reply','Workers','Fen','Sound','Village','Gallery','Autumn','Flock','Swifts','Belfry','Journey','Spring','Spate','Chamber','Profile') }
 $outcomes=[Collections.Generic.List[object]]::new()
+$null=[IO.Directory]::CreateDirectory($homeReview)
+$reportPath=Join-Path $homeReview "$Tag-$Series.json"
+if (Test-Path -LiteralPath $reportPath) { throw "Proof $Tag-$Series already exists. Supply another -Tag." }
+
+function Write-ValeProofReport {
+    param([bool]$Complete=$false,[string]$Failure='',[string]$Current='')
+    $snapshot=[ordered]@{build=$build;series=$Series;groups=$Group;complete=$Complete
+        error=$Failure;current=$Current;results=$outcomes}
+    # A status reader can run while the game is open. Do not expose a
+    # partially serialized report or scan the session's active game log.
+    $scratch="$reportPath.partial"
+    $snapshot | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $scratch -Encoding UTF8
+    if (Test-Path -LiteralPath $reportPath) {
+        [IO.File]::Replace($scratch,$reportPath,[NullString]::Value)
+    } else {
+        [IO.File]::Move($scratch,$reportPath)
+    }
+}
 
 function Invoke-ValeProofCase {
     param([string]$Name,[string]$Test,[hashtable]$Options=@{},[string[]]$Patterns=@())
@@ -38,14 +56,11 @@ function Invoke-ValeProofCase {
     if (Test-Path -LiteralPath "$dir\Run.json") { throw "Session $label already exists. Supply another -Tag." }
     if (!$Editor -and (Get-Content -LiteralPath "$stage\BuildId.txt" -Raw).Trim() -ne $build) { throw 'The preview build changed during these tests' }
     if ($Editor -and $Test -match 'ValeSeries=') { $Options.SeriesHome="$Tag-$Series" }
+    Write-ValeProofReport -Current $Name
     $begin=Get-Date
     try {
         & "$PSScriptRoot\Review.ps1" -Preview:(!$Editor) -Label $label -Test $Test @Options
-        $log=[IO.File]::ReadAllText("$dir\Game.log")
-        if ($log -notmatch 'VALE_RUN PASS' -or
-            $log -match 'VALE_RUN FAIL|VALE_CHECK (?:\S+ )?FAIL|: Error: |Fatal error|missing usage flag|Failed to compile Material|Failed to load package') {
-            throw "A game assertion, asset or rendering error occurred in $label"
-        }
+        $log=& "$PSScriptRoot\Check-Review.ps1" -Session $dir -PassThru
         foreach ($expect in $Patterns) {
             if ($log -notmatch $expect) { throw "Missing $expect in $label" }
         }
@@ -61,7 +76,7 @@ function Invoke-ValeProofCase {
             & $python -B "$PSScriptRoot\listen.py" $label
             if ($LASTEXITCODE) { throw "Mixer check failed in $label" }
         }
-        if ($Test -match 'RoofAudit' -and $log -match 'VALE_SHELTER eye') {
+        if ($Test -match 'RoofAudit' -and ($log -match 'VALE_SHELTER eye' -or $Test -match '-ValeMarket=2')) {
             & $python -B "$PSScriptRoot\roof.py" $label
             if ($LASTEXITCODE) { throw "Rain height check failed in $label" }
         }
@@ -96,8 +111,7 @@ function Invoke-ValeProofCase {
     }
     $entry.seconds=[math]::Round(((Get-Date)-$begin).TotalSeconds,1)
     $outcomes.Add([pscustomobject]$entry)
-    [ordered]@{build=$build;series=$Series;results=$outcomes} |
-        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$homeReview\$Tag-$Series.json" -Encoding UTF8
+    Write-ValeProofReport
     if ($StopOnFailure -and !$entry.ok) { throw "$label failed. $($entry.error)" }
 }
 
@@ -132,6 +146,82 @@ function Invoke-ValeAuthorityCase {
     }
 }
 
+function Invoke-ValeLinkedCase {
+    param([string]$Name,[string]$Test,[string[]]$Patterns,[string]$ScriptFile,
+          [string[]]$ProbeArguments,[string]$Link,[string]$StopFile)
+    if (Test-Path -LiteralPath $Link) { throw 'A local review link already exists.' }
+    if ($ProbeArguments -contains '--live-codex') { throw 'Release checks use only local fixtures.' }
+    $job=Start-Job -ScriptBlock {
+        param($Exe,$Probe,$Arguments)
+        & $Exe -B $Probe @Arguments
+        if ($LASTEXITCODE) { throw 'The local conversation fixture did not finish' }
+    } -ArgumentList $python,$ScriptFile,$ProbeArguments
+    try {
+        for ($i=0; $i -lt 35 -and !(Test-Path -LiteralPath $Link); ++$i) {
+            if ($job.State -in 'Completed','Stopped','Failed') { break }
+            $null=Wait-Job -Job $job -Timeout 1
+        }
+        if (!(Test-Path -LiteralPath $Link)) { throw "Local server did not start for $Name" }
+        Invoke-ValeProofCase $Name $Test @{} $Patterns
+        if (!$outcomes[-1].ok) { return }
+        $null=Wait-Job -Job $job -Timeout 8
+        if ($job.State -ne 'Completed' -or (Test-Path -LiteralPath $Link)) {
+            throw "Local server failed to close for $Name"
+        }
+        Receive-Job -Job $job
+    } finally {
+        if ($job.State -eq 'Running' -and (Test-Path -LiteralPath $Link)) {
+            Set-Content -LiteralPath $StopFile -Value 'Review stopped'
+            $null=Wait-Job -Job $job -Timeout 6
+        }
+        if ($job.State -eq 'Failed') { Receive-Job -Job $job -ErrorAction Continue }
+        Remove-Job -Job $job -Force
+    }
+}
+
+function Invoke-ValeMillVisits {
+    param([switch]$Linked)
+    $scriptFile=Join-Path $PSScriptRoot 'Life\mill_visit.py'
+    $options=@()
+    if ($Editor) { $options+='--editor' }
+    $saved=if ($Editor) { "$project\Saved\Vale\Series\$Tag-$Series\Saved" } else { "$stage\RuralAustralia\Saved" }
+    $mode=if ($Linked) { 'linked' } else { 'offline' }
+    & $python -B "$PSScriptRoot\Life\build_kernel.py"
+    if ($LASTEXITCODE) { throw 'Unable to build the local authority kernel' }
+    foreach ($day in 1,2) {
+        $test="-ValeMiller=$day -ValeSeries=$Series"
+        $expected=if ($day -eq 1) { 'MillNoImplicitTrade' } else { 'MillRemembered' }
+        $checks=@("VALE_CHECK $expected PASS",'VALE_CHECK MillVisible PASS')
+        if ($Linked) {
+            $link=Join-Path $saved "ValeChecks\Miller$Series.link"
+            $stopFile="$project\Saved\ValeLife\Mill\$Tag-$Series\Visit.stop$day"
+            $params=@($Tag,$Series,'--serve',$day)+$options
+            Invoke-ValeLinkedCase "Link$day" "$test -ValeAI" $checks $scriptFile $params $link $stopFile
+        } else {
+            Invoke-ValeProofCase "Mill$day" $test @{} $checks
+        }
+        if (!$outcomes[-1].ok) { return }
+    }
+    & $python -B $scriptFile $Tag $Series --check $mode @options
+    if ($LASTEXITCODE) { throw "Mill $mode state, reply or screenshot check failed" }
+}
+
+function Invoke-ValeAnswerFixture {
+    $label=$Tag+'Answer'
+    $scriptFile=Join-Path $PSScriptRoot 'Life\answer_probe.py'
+    $saved=if ($Editor) { "$homeReview\$label\Saved" } else { "$stage\RuralAustralia\Saved" }
+    $link=Join-Path $saved 'ValeAnswerProbe.link'
+    $stopFile="$project\Saved\ValeLife\Answers\$label\Answer.stop"
+    & $python -B "$PSScriptRoot\Life\build_kernel.py"
+    if ($LASTEXITCODE) { throw 'Unable to build the local authority kernel' }
+    $params=@($label,'--saved',$saved,'--fixture')
+    Invoke-ValeLinkedCase 'Answer' '-ValeAI -ValeAnswerCheck' @('VALE_CHECK AnswerVisible PASS') $scriptFile $params $link $stopFile
+    if (!$outcomes[-1].ok) { return }
+    & $python -B $scriptFile $label --check
+    if ($LASTEXITCODE) { throw 'Local riverbank reply did not match the saved decision.' }
+}
+
+try {
 foreach ($selected in $Group) {
     switch ($selected) {
         Boot {
@@ -144,6 +234,9 @@ foreach ($selected in $Group) {
             Invoke-ValeAuthorityCase
         }
         Terrain { Invoke-ValeProofCase 'Paths' '-ValePaths' }
+        Miller { Invoke-ValeMillVisits }
+        MillServer { Invoke-ValeMillVisits -Linked }
+        Reply { Invoke-ValeAnswerFixture }
         Authority {
             # Repeat an interrupted controls/server run without overwriting
             # the audit of the files at the moment of staging.
@@ -219,7 +312,7 @@ foreach ($selected in $Group) {
         Chamber { Invoke-ValeProofCase 'Room' '-ValeChamber -RoofAudit' @{Rain=.65;Hour=13.22;Bounce=$true} @('VALE_CHECK ChamberResponse PASS') }
         Gully { Invoke-ValeProofCase 'Banks' '-ValePaths -Greywash' }
         Spring { Invoke-ValeProofCase 'Spring' '-ValeHike -Greywash -ValePaths -ValeFootfalls' @{Audio=$true} @('VALE_CHECK Passages PASS','VALE_CHECK Walk PASS','VALE_CHECK SpringArrival PASS') }
-        Spate { Invoke-ValeProofCase 'Spate' '-ValeHike -Greywash -RoofAudit' @{Rain=.96;Hour=13.22;Audio=$true} @('VALE_CHECK SpringArrival PASS','VALE_SHELTER') }
+        Spate { Invoke-ValeProofCase 'Spate' '-ValeHike -Greywash -RoofAudit' @{Rain=.96;Hour=13.22;Audio=$true;HighBridge=$true} @('VALE_STOCK .*ford 1','VALE_CHECK Walk PASS','VALE_CHECK SpringArrival PASS','VALE_SHELTER') }
         Profile { Invoke-ValeProofCase 'Cost' '-ValeProfile' @{Native=$true;Audio=$true} }
         OriginalSky {
             Invoke-ValeProofCase 'Uncached' '-ValeProfile -DynamicLeafShadows' @{Native=$true;Audio=$true} @('VALE_CROWNS cache 0')
@@ -233,6 +326,14 @@ foreach ($selected in $Group) {
             Invoke-ValeProofCase 'PressCost' '-ValeProfile -ValePressureStudy' @{Native=$true;Audio=$true} $contactChecks
         }
     }
+}
+    if (!$outcomes.Count) { throw 'No gameplay cases ran.' }
+    Write-ValeProofReport -Complete $true
+} catch {
+    # A server or a replay audit can fail after all game processes exit
+    # cleanly. Never summarize such a run as a completed release suite.
+    Write-ValeProofReport -Failure $_.Exception.Message
+    throw
 }
 $outcomes | Format-Table -AutoSize
 if ($outcomes | Where-Object { !$_.ok }) { throw "Review failed cases in $homeReview\$Tag-$Series.json" }

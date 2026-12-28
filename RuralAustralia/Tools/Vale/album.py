@@ -64,6 +64,11 @@ def view(locator):
         raise RuntimeError(f"Stale frame {locator}")
     frame=dict(**image(path),backend=run["backend"],label=label,build=run["build"],log=href(session/"Game.log"))
     match=re.search(r"VALE_SHOT Vale_"+name+r" .*",log)
+    if name in ("MillBalance","MillPour"):
+        pose=re.search(r"first 1 at (.+)",match[0]) if match else None
+        if not pose or f"VALE_CHECK {name} PASS" not in log:
+            raise ValueError(f"Unverified mill pose at {locator}")
+        frame.update(camera=pose[1].strip())
     if match:
         prefix=log[:match.start()]
         if name.startswith(("Land_","Water_","Life_","Study_","Deep_","Bell_","Gorge_")):
@@ -123,9 +128,9 @@ def collection(spec,final=False):
                 if left.get("camera") and right.get("camera") and left["camera"]!=right["camera"]:
                     raise ValueError(f"Camera moved for {key}")
             if chapter.get("packaged"):
-                if not pictures[-1]["build"]:
+                if not all(p["build"] for p in pictures):
                     raise ValueError("Expected a packaged game for "+key)
-                builds.add(pictures[-1]["build"])
+                builds.update(p["build"] for p in pictures)
             entries.append(dict(item,images=pictures,audio=track))
         if entries:
             sections.append(dict(title=chapter["title"],entries=entries))

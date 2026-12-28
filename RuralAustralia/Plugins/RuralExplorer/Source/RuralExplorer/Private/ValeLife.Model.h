@@ -148,6 +148,36 @@ namespace Weirfold
     inline constexpr const char* Actions[] = { "continue", "deliver", "grind", "survey", "visit", "portage" };
     static_assert(sizeof(Actions) / sizeof(*Actions) == int(Plan::Limit));
 
+    // The local client and the optional miller service see the same limited
+    // facts. Neither spends grain here. Propose and Finish check permissions
+    // again when the conversation ends and when the work comes due.
+    struct MillOffer
+    {
+        const char* Words;
+        Plan Action = Plan::Continue;
+    };
+
+    inline MillOffer DiscussMill(bool Jammed, bool Closed, int Stock, int Flour,
+                                 int HelpDay, int Today, bool Grinding, bool MayGrind)
+    {
+        if (Jammed)
+            return { "The feed's clogged. I'll keep the sacks dry until Nell clears it." };
+        if (Closed)
+            return { "See how high the water's running? I'm leaving the wheel still until it drops." };
+        if (Grinding)
+            return { "I've got a sack on the stones already. Give me a little while to finish it." };
+        if (HelpDay && HelpDay < Today && Flour >= 6)
+            return { "I remember your trip from the farm. We've got {flour} measures of flour put by now. I'll give the stones a rest." };
+        if (!Stock)
+            return { "There's nothing left in the hopper. Ask Iona at Greenbank if she can spare a sack." };
+        if (MayGrind && (HelpDay || Flour < 6))
+            return { HelpDay ? "I remember you carrying Iona's grain. Stay and hear the stones turn."
+                             : "The flour bin's getting low. I'll start another sack.", Plan::Grind };
+        if (HelpDay)
+            return { "You gave us a hand with the grain. I haven't forgotten." };
+        return { "I'm counting sacks. If I lose my place I'll have to start again." };
+    };
+
     // Daily bargaining uses each speaker's own facts and what the other
     // speakers disclose. The agreed term is the amount on a Gather event.
     // Zero retains the original meaning of an ordinary, non-trading visit.

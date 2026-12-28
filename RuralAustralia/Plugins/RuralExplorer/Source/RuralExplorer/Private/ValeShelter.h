@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class UWorld;
+class UStaticMeshComponent;
 
 // A moving height field aligned to the fall of the rain. Shared by all the
 // streaks in the 28 m cell. The water simulation uses its own surface traces.
@@ -18,12 +19,21 @@ struct FValeShelter
     }
 
     void Begin(UWorld* World,const FVector& Eye,const FVector& Velocity,float Dt);
+    void AddRoof(const UStaticMeshComponent& Kit);
+    // Fraction to the first authored slate plane, or 2 if the segment misses.
+    double Roof(const FVector& Start,const FVector& End) const;
+    int32 Panels() const { return Pitches.Num(); }
     double StopHeight(const FVector& Head) const;
     void Report(const FVector& Eye,int32 Count,int32 Hidden,int32 Nearby,int32 Exposed,double TimeMs);
 
     FVector Phase=FVector::ZeroVector;
 
 private:
+    struct FPitch
+    {
+        FVector A,Normal,Down,Across;
+    };
+    TArray<FPitch> Pitches;
     struct FSample
     {
         FIntPoint Address=FIntPoint::ZeroValue;

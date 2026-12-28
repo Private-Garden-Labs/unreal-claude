@@ -4,6 +4,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -46,6 +47,8 @@ void AValeWorld::BeginPlay()
     bClosed = State().bFordClosed;
     BindPeople();
     BindEnvironment();
+    UE_LOG(LogTemp,Display,TEXT("VALE_FITTINGS drives %d pit wheels %d roof pitches %d"),
+        Drives.Num(),PitWheels.Num(),RainCover.Panels());
     WeatherTick(0.f);
     Flock=NewObject<UValeFlock>(this);
     Flock->Start(this);
@@ -95,6 +98,9 @@ void AValeWorld::BindSurvey()
 
 void AValeWorld::EndPlay(const EEndPlayReason::Type Reason)
 {
+    for (auto& Drive : Drives) Drive.Stop();
+    for (auto& Pit : PitWheels)
+        if (Pit.IsValid()) Pit->DestroyComponent();
     Meadow.Stop();
     if (bStarted) Life.Stop();
     bStarted = false;

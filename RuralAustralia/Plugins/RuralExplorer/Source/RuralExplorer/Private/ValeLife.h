@@ -40,6 +40,9 @@ struct FValeState
     float Cloud = 0.f, Daylight = 1.f;
     bool bFordClosed = false, bCarryingGrain = false, bConnected = false;
     bool bAwaitingReply = false;
+    bool bMeetingQueued = false;
+    // Derived from the miller's active commitment, never persisted separately.
+    int32 MillDueMinute = INDEX_NONE;
     bool bFeedChoked = false;
     bool bBridgeLit = false, bBridgeFunded = false;
     // The first three numbers identify the permanent milestones in the event log.
@@ -75,11 +78,18 @@ public:
     // Skip real minutes only in an isolated weather review. The live world
     // still processes each intervening economic and hydrological step.
     bool ReviewUntil(int32 MinuteOfDay);
+    // Keep the promised sack in the restart checkpoint while an in-memory
+    // continuation observes its physical pickup, delivery and pour.
+    bool ReviewMillShift();
     // Only the isolated -ValeMarket=1/2 observer can drive this clock.
     bool ReviewMarket(int32 Step, float SecondsBefore = 0.f);
     bool ReviewFen(int32 Step);
-    static constexpr const TCHAR* SampleQuestion = TEXT("What are you planning today?");
 #endif
+    // This fixed question reaches the same mill decision in standalone play
+    // and on the optional local authority. It is not a free-form prompt.
+    static constexpr const TCHAR* SampleQuestion = TEXT("What are you planning today?");
+    bool CanDiscussMill(int32 Index) const;
+    bool DiscussMill(int32 Index, FString& OutLine);
 
     // Call once per deliberate interaction, after the game's proximity check.
     // The local response is immediate. Optional follow-up lines include the speaker.

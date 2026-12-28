@@ -117,9 +117,9 @@ def enrich(records):
         elif p.startswith("/Game/Vale/"):
             origin="Aster Vale"
         elif p.startswith("/Game/PostOffice/"):
-            origin="Wattle Creek"
+            origin="Shared building finishes"
         elif p.startswith(LEGACY):
-            origin="Rural Australia"
+            origin="Retired starter content"
         elif p.startswith(("/Game/Blueprints/","/Game/Characters/","/Game/MetaHumans/","/Game/Input/",
                            "/Game/Widgets/","/Game/Levels/","/Game/ThirdPerson/","/Game/FX/")):
             origin="Animation sample"

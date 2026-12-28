@@ -88,18 +88,30 @@ def load(path):
 
 
 def mesh_path(name,folder="Meshes"):
-    if not name or not name.replace("_", "").isalnum() or folder not in ("Meshes","Wardrobe","Residents"):
+    if not name or not name.replace("_", "").isalnum() or folder not in ("Meshes","Wardrobe","Residents","Millworks"):
         raise ValueError(f"Invalid mesh key {name} or folder {folder}")
     return f"{ROOT}/{folder}/SM_WF_{name}"
 
 
 DENSE_FINISHES = ("Metal", "Cloth", "Millwood", "Rock", "Gneiss", "Slate", "Ember", "Lamp", "Lime", "Joinery")
+BUCKET_FINISHES = ("Metal","Lime")
 DENSE_SOURCES = ("flat", "rough_wood", "wood_floor_worn", "cobblestone_square",
                  "weathered_plank_siding", "large_sandstone_blocks", "red_brick")
 
 
 def has_nanite_usage(material):
     return M.has_material_usage(material, u.MaterialUsage.MATUSAGE_NANITE)
+
+
+def enable_instances(material):
+    key="used_with_instanced_static_meshes"
+    if material.get_editor_property(key):
+        return False
+    material.modify()
+    material.set_editor_property(key,True)
+    if not material.get_editor_property(key):
+        raise RuntimeError(f"Unable to enable instancing on {material.get_path_name()}")
+    return True
 
 
 def enable_nanite_usage(material):
@@ -236,6 +248,8 @@ return .824 + .048*(woven.x+woven.y) + .019*sin(UV.x*93.+sin(UV.y*42.));
         finish(node("Constant",r=rough), "ROUGHNESS")
     if name.capitalize() in DENSE_FINISHES and not preview:
         enable_nanite_usage(material)
+    if name.capitalize() in BUCKET_FINISHES and not preview:
+        enable_instances(material)
     M.layout_material_expressions(material)
     # The standard authoring commandlet has no renderer. Compilation follows
     # on load in the rendered fixture and in the project cook.
@@ -289,6 +303,31 @@ def set_nanite(mesh, enabled=True):
     if any(check.get_editor_property(k)!=v for k,v in target.items()):
         raise RuntimeError(f"Unable to apply Nanite settings to {mesh.get_name()}")
     return True
+
+
+def sockets(asset, geometry):
+    """Keep author sockets, replacing only named points owned by this kit."""
+    mounts = getattr(geometry, "mounts", {})
+    if not mounts:
+        return
+    names = set(mounts)
+    if getattr(geometry, "pitches", 0):
+        names.update(f"Vale_Eave{i:02}{side}" for i in range(16) for side in "ABC")
+    asset.modify()
+    for name in sorted(names):
+        old = asset.find_socket(name)
+        if name not in mounts:
+            if old:
+                asset.remove_socket(old)
+            continue
+        socket = old or u.new_object(u.StaticMeshSocket, outer=asset)
+        socket.modify()
+        socket.set_editor_property("socket_name", name)
+        socket.set_editor_property("relative_location", u.Vector(*(100.*x for x in mounts[name])))
+        if not old:
+            asset.add_socket(socket)
+        if not asset.find_socket(name):
+            raise RuntimeError(f"Could not set {name} on {asset.get_name()}")
 
 
 class Writer:
@@ -393,6 +432,7 @@ class Writer:
                 raise RuntimeError(f"{name} expected {labels}, got {len(slots)} slots")
             if asset.get_path_name().split(".", 1)[0] != path:
                 raise RuntimeError(f"Unexpected package for mesh {name}")
+            sockets(asset, geometry)
             self.save_mesh(asset)
             self.written += 1
             log(f"{name} {triangles} triangles in {len(materials)} sections, nanite={dense}, collision={geometry.collision}")

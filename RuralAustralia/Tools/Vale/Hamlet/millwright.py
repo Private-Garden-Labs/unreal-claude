@@ -2,7 +2,7 @@
 from math import atan2, cos, degrees, hypot, pi, radians, sin, tau
 from Hamlet.joinery import (X,Y,Z,OAK,OILED,SMOKED,DRIFT,ASH,HAY,STONE,IRON,BRASS,INK,CREAM,
                             add,sub,mul,cross,unit,length,tint,colour)
-from Hamlet import roofs, wares, frames
+from Hamlet import roofs, wares, frames, millfeed
 
 RADIUS = 2.15
 PIVOT = (.6,-6.55)
@@ -130,7 +130,13 @@ def bearings(m):
             m.rod((side*.287,y,.192),(side*.287,y,.221),.059,IRON,"metal",6)
     m.rod((0,-1.625,0),(0,-1.436,0),.16,IRON,"metal",10)
     # Inside, the wheel shaft drives the stone nut through a large pit wheel.
-    y = 2.115
+    m.mount("Vale_PitWheel",(0,2.115,0))
+    m.rod((0,.688,0),(0,2.681,0),.152,OILED,n=14)
+    m.rod((0,2.611,0),(0,2.681,0),.154,IRON,"metal",8)
+
+
+def pitwheel(m):
+    y = 0.
     felloe(m,.788,.178,y,.16,OILED,n=32)
     for i in range(8):
         a = i*tau/8
@@ -139,7 +145,6 @@ def bearings(m):
         a = i*tau/32
         m.beam(radial(.789,a,y+.079),radial(.789,a,y+.206),.081,.078,DRIFT)
     m.rod((0,y-.115,0),(0,y+.149,0),.23,IRON,"metal",12)
-    m.rod((0,2.611,0),(0,2.681,0),.154,IRON,"metal",8)
 
 
 def works(m):
@@ -151,9 +156,11 @@ def works(m):
             m.box("rock",x,y,.427,.277,.271,.221,STONE,.02)
         m.box("wood",.6,-3.04+sign*.714,1.076,2.38,.19,.193,OAK)
     m.box("boards",.6,-3.04,1.216,2.376,1.723,.141,ASH)
-    for z,col in ((1.281,STONE),(1.513,ASH)):
-        m.rod((.6,-3.04,z),(.6,-3.04,z+.211),.762,col,"rock",28)
-        m.rod((.6,-3.04,z+.086),(.6,-3.04,z+.125),.768,IRON,"metal",28,caps=False)
+    m.rod((.6,-3.04,1.281),(.6,-3.04,1.492),.762,STONE,"rock",28)
+    m.rod((.6,-3.04,1.367),(.6,-3.04,1.406),.768,IRON,"metal",28,caps=False)
+    # Reserve the original upper stone's UV phases for the fitted workroom.
+    m.rng.random()
+    m.rng.random()
     m.rod((.6,-3.04,1.71),(.6,-3.04,1.825),.118,IRON,"metal")
     for x in (-.351,1.551):
         m.post(x,-3.04,1.21,2.30,.111,c=DRIFT)
@@ -168,22 +175,16 @@ def works(m):
         m.face("boards",list(reversed(points)),OAK)
         m.beam(points[2],points[3],.066,c=OILED)
     m.rod((.6,-3.04,1.827),(.6,-3.04,1.935),.111,OAK)
-    for dx in (-.102,.102):
-        m.beam((.6+dx,-2.36,1.481),(.6+dx,-1.789,1.16),.054,.155,DRIFT)
-    m.beam((.6,-2.36,1.413),(.6,-1.789,1.09),.18,.047,ASH)
-    wares.sack(m,.584,-1.672,.32,1.072,stitch=colour("5e757c"))
-    # Count completed loads on a slate tied to the left hopper post.
+    millfeed.room(m)
+    wares.sack(m,.039,-1.686,.32,1.072,stitch=colour("5e757c"))
+    # The market's chalk alphabet shows the actual quantities on the post.
     with m.frame((-.399,-2.945,1.779),23.):
         m.box("wood",0,0,.199,.473,.043,.363,DRIFT,.007)
         m.box("plain",0,.022,.201,.427,.012,.311,colour("303731"))
         for x in (-.135,.135):
             m.rod((x,.004,.377),(0.,-.017,.509),.005,SMOKED,n=5)
-        for h,n in ((.274,5),(.138,3)):
-            for k in range(n):
-                x=-.151+.061*k
-                m.beam((x,.029,h-.041),(x+.013,.029,h+.039),.004,.008,CREAM,"plain")
-            if n==5:
-                m.beam((-.174,.029,h-.039),(.12,.029,h+.035),.005,.009,CREAM,"plain")
+        m.mount("Vale_Slate",(0.,.028,.201))
+        m.mount("Vale_SlateFace",(0.,.128,.201))
         m.box("wood",.0,.049,.036,.438,.073,.028,OILED)
         m.rod((.077,.059,.058),(.159,.066,.059),.009,CREAM,"plain",6)
     # Furrows in the spare, upright stone.

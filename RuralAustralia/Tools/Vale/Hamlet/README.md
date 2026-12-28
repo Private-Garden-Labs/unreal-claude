@@ -39,6 +39,26 @@ Reserve a clear 2.8 m strip centered on the front approach. Decks reach out 1.39
 
 The mill's riverbank defaults to its −Y side. The axle points along local Y and sits at `(.60, -6.55, water + 1.99)`. Supply the **relative** surveyed stage as `water`, between −1.02 and −0.05 m from the plot datum. The 2.15 m radius wheel has a 1.087 m wide float. Allow the outer support and shaft to reach Y = −8.18 m. Keep the stream clear across local X from −1.6 to +2.8 m. The current Threadmill survey places the axle at world (55.60, 5.90, 10.15) m with 16.9 cm mean immersion and a minimum measured bed clearance of 6.0 cm over the paddle envelope.
 
+### Fit and test the working mill
+
+The working parts are six assets in `/Game/Vale/Hamlet/Millworks`. The two pulleys, stone, pinion and pit wheel turn on the sockets in the room and pier. Two instanced components carry the tin buckets and their loads. The same mill event updates the market ledger and the small slate. Only the life simulation can move stock. The moving parts never take another sack on a restart.
+
+The feed lip is at (0.601, −1.632, 0.986) m. Keep a clear aisle to (0.584, −0.83, 0.32) m. The belt stands to the right of that position. The flour spout serves the separate linen sack to the left. The machinery design takes its cues from the [grain elevators at Mount Vernon](https://www.mountvernon.org/the-estate-gardens/gristmill/historic-milling). It uses the river gauge and fitted gearing for motion. Shaft torque, belt slip and individual grains inside closed chutes are outside the simulation.
+
+Run these checks from the workspace root with UE 5.9 installed. The default commands reopen the installed assets without saving changes.
+
+```powershell
+$run = '.\RuralAustralia\Tools\Vale\Run.ps1'
+& $run -Script Hamlet/material_usage.py
+& $run -Script Hamlet/drive_study.py
+& $run -Script Hamlet/roof_study.py
+.\Vale.ps1 proof -Group Miller,Market -Editor -StopOnFailure
+```
+
+For intentional asset edits, back up the map first. The writer also verifies a copy of the complete kit in `Saved/ValeHamlet/Backups`. Add `-Extra '-FitMillUsage'` to the material check to enable instancing on Metal and Lime. Add `-Extra '-RefitMill'` to the drive check to rebuild the interior, bearing, six moving meshes and roof sockets. Use `-Extra '-FitEaves'` with the roof check to stamp missing or changed weather sockets. This requires agreement with the installed roof triangle counts, bounds and material sections. Repeat the checks in fresh processes, reopen the region, refresh the registry and rebuild the package.
+
+Each roof slope supplies three control points to the rain and sound systems. The mill's four pitches include a rotated hoist, while the two pitches over the open exchange leave the sides exposed. The sockets do not change pawn or camera collision. Run `Hamlet/test_millfeed.py` and `Hamlet/test_grain.py` for clearances and full grain trajectories. Use `Life/ledger.py` to check the lettering. The miller test verifies actual mesh sections on two mornings, with matching views of the small slate. The market test measures local rain in the yard and inside the mill.
+
 ### Move to the opposite bank
 
 Use `wheel_side="+Y"` to reflect the entire mill across its long axis, including its sashes, wheel, bearing, lights and service fittings. The mill still faces local −X. To seat it at a different river reach, start with a Water survey. The helper chooses the nearest station on that specific ribbon, derives yaw from the local current and sets grade relative to the stage at the axle. It rejects a still or narrow reach and an overlapping channel. Check the surrounding footprint and wheel clearance even when the station is valid.

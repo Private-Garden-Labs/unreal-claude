@@ -51,6 +51,20 @@ class Workstation(unittest.TestCase):
         with self.assertRaises(ValueError):
             Codex("model-from-client")
 
+    def test_failed_probe_exposes_categories_only(self):
+        from codex_client import CliExit, event_summary
+        raw = b'{"type":"warning","message":"private"}\n{"type":"private"}\n{"type":"item.completed","item":{"type":"secret"}}'
+        self.assertEqual(event_summary(raw), "warning unknown-event forbidden-item")
+        self.assertEqual(event_summary(b"private\n" * 1001).split(), ["invalid-event"] * 12)
+        with patch("codex_client.run", side_effect=CliExit(1, raw)):
+            with self.assertRaises(ValueError):
+                self.provider.request(self.view, QUESTION)
+        self.assertEqual(self.provider.diagnostic, "CLI exit 1. Events warning unknown-event forbidden-item")
+        with patch("codex_client.run", return_value=raw):
+            with self.assertRaises(ValueError):
+                self.provider.request(self.view, QUESTION)
+        self.assertEqual(self.provider.diagnostic, "Validating the reply. Events warning unknown-event forbidden-item")
+
     def test_only_one_complete_structured_turn(self):
         self.assertEqual(parse_stream(REPLY, CHOICES), (UTTERANCE, "survey"))
         for raw in (stream(), stream(message(ANSWER), terminal=False),

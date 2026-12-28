@@ -42,7 +42,7 @@ public:
     virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&,
         FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
     {
-        if (!Client.IsValid() || !Client->ShowMiniMap() || !Client->GetWorld() || !Source.IsValid() ||
+        if (!Client.IsValid() || Client->Conversing() || !Client->ShowMiniMap() || !Client->GetWorld() || !Source.IsValid() ||
             !Survey || !(Survey->Span > 0.)) return Layer;
         const auto* PC = Client->GetWorld()->GetFirstPlayerController();
         if (!PC || !PC->GetPawn()) return Layer;

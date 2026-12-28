@@ -6,7 +6,7 @@ public class RuralAuthoring : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "Foliage", "PCG", "Landscape", "UnrealEd",
+            "Core", "CoreUObject", "Engine", "PCG", "Landscape", "UnrealEd",
             "AnimationCore", "AssetRegistry", "GeometryCore", "MeshDescription", "StaticMeshDescription",
             "SkeletalMeshDescription", "ModelingComponentsEditorOnly"
         });

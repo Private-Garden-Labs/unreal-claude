@@ -10,7 +10,9 @@ if __name__=="__main__":
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 import exchange
-from Hamlet import weirfold
+from Hamlet import weirfold, millfeed
+
+KERNELS=176
 
 
 def throat(mesh,box):
@@ -44,13 +46,13 @@ def opening():
 def falling(h,elapsed):
     # Independent high-resolution sample of a complete review interval.
     x,y,z=h
-    for i in range(104):
+    for i in range(KERNELS):
         push=37.+(i*41)%21
         span=(sqrt(push*push+2*980*z)-push)/980
         part=(elapsed/span+.61803399*i)%1
         age=part*span
         phase=i*2.39996323
-        radius=(.42+1.51*sqrt((.5+i)/104))*(1+.27*part)
+        radius=(.41+1.82*sqrt((.5+i)/KERNELS))*(1+.27*part)
         if 0<=elapsed-age<=.81-.006*(i%11):
             yield (x*(1-part)+radius*cos(phase),
                    y*(1-part)+radius*sin(phase),
@@ -67,22 +69,29 @@ class MillGrain(unittest.TestCase):
         self.assertLess(dist((x,y,z),(.95,-3.53,56.52)),.01)
         self.assertGreater(width,3.2)
         receiver=weirfold.design('mill').meshes["Mill_Interior"]
-        target,width=throat(receiver,lambda a,b,c:abs(a-.6)<.2 and abs(b+1.63)<.15 and c>.6)
-        # The stream fades out half a centimetre inside the dark throat.
-        finish=(58.4+1.71,-83.-80.24,32.+66.55)
-        self.assertLess(dist(target[:2],finish[:2]),.02)
-        self.assertTrue(.5<target[2]-finish[2]<.6)
+        target,width=throat(receiver,lambda a,b,c:abs(a)<.2 and abs(b+1.68)<.15 and c>.6)
+        # A separate cloth spout fits the receiving bag at the millstone.
+        nozzle=tuple(100*x for x in millfeed.NOZZLE)
+        self.assertLess(dist(target[:2],nozzle[:2])+2.7,width)
+        self.assertTrue(.1<target[2]-nozzle[2]<.4)
+        # The incoming stream must pass through the grate and fall inside
+        # the timber hopper. Each bar has a radius of four millimetres.
+        lip=(58.4+1.71,-83.-80.24,32.+66.55)
+        self.assertLess(dist(tuple(100*x for x in receiver.mounts["Vale_Feed"]),lip),.1)
+        finish=(lip[0],lip[1],lip[2]-15.)
+        half_gap=min(abs(x) for x in millfeed.GRATE)*100.-.4
         head=tuple(a-b for a,b in zip(opening(),finish))
         self.assertLess(hypot(*head[:2]),1.2)
-        self.assertTrue(25.<head[2]<27.)
-        for t in range(1690,2220):
-            flow=list(falling(head,t/1000.-1.46))
-            self.assertEqual(len(flow),104)
-            self.assertLess(min(z for x,y,z in flow),5.)
-            self.assertGreater(max(z for x,y,z in flow),17.)
-            # The largest kernel has a .73 cm semi-major axis.
-            self.assertLess(max(hypot(x,y) for x,y,z in flow if z<6.)+.73,width)
-        self.assertFalse(list(falling(head,1.02)))
+        self.assertTrue(40.<head[2]<42.)
+        for t in range(1081):
+            flow=list(falling(head,t/1000.))
+            if 260<=t<750:
+                # Only the steady interval can be used to frame a full fall.
+                self.assertEqual(len(flow),KERNELS)
+                self.assertLess(min(z for x,y,z in flow),5.)
+                self.assertGreater(max(z for x,y,z in flow),32.)
+            self.assertLess(max((abs(x) for x,y,z in flow if z<12.),default=0.)+.81,half_gap)
+        self.assertFalse(list(falling(head,1.08)))
 
 
 if __name__=="__main__":

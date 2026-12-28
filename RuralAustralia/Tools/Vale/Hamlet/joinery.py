@@ -149,6 +149,8 @@ class Mesh:
         self.rng = design.rng
         self.collision = collision
         self.sections = defaultdict(Surface)
+        self.mounts = {}
+        self.pitches = 0
         self.pivot, self.yaw, self.cs, self.sn = ORIGIN, 0., 1., 0.
 
     def direction(self, p):
@@ -156,6 +158,12 @@ class Mesh:
 
     def at(self, p):
         return add(self.pivot, self.direction(p))
+
+    def mount(self, name, p):
+        """A socket in the same nested frame as the timber it belongs to."""
+        if not name.startswith("Vale_") or name in self.mounts:
+            raise ValueError(f"Bad or repeated kit socket {name!r}")
+        self.mounts[name] = self.at(p)
 
     @contextmanager
     def frame(self, p, yaw=0.):

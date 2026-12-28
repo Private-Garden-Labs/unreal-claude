@@ -142,7 +142,7 @@ def run(path, saved, provider, timeout):
             server.timeout = .25
             deadline = time.monotonic() + timeout
             while not world.finished:
-                if time.monotonic() >= deadline:
+                if time.monotonic() >= deadline or path.with_suffix(".stop").exists():
                     raise TimeoutError("No complete question and reply before the probe deadline")
                 server.handle_request()
     finally:
@@ -207,7 +207,12 @@ def main():
     if not provider:
         raise SystemExit("Provider unavailable. No link created. The game can still run locally.")
     path.parent.mkdir(parents=True, exist_ok=False)
-    proof = run(path, args.saved, provider, args.timeout)
+    try:
+        proof = run(path, args.saved, provider, args.timeout)
+    except (ValueError, AssertionError):
+        if args.live_codex:
+            print(f"Provider check stopped at this step — {provider.diagnostic}", flush=True)
+        raise
     print(f"{proof['provider']} answer committed, action {proof['action']}. Verify with --check after gameplay.")
 
 

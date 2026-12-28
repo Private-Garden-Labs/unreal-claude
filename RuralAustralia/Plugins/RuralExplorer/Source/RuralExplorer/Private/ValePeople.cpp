@@ -344,7 +344,11 @@ void AValeWorld::MovePeople(float Seconds)
         }
         auto* Body=CastChecked<UValeResidentMesh>(W.Mesh.Get());
         const bool bTrading=bTogether && AtMarket(I);
-        const bool bEngaged=I==TalkPartner || (I==Speaker && Distance2<FMath::Square(520.));
+        // A conversation must not pin the miller to the doorway while
+        // a sack is removed from the skid and emptied into the hopper.
+        const bool bOnShift=I==1 && (Body->Unloading() || (Data.MillDueMinute!=INDEX_NONE &&
+            Data.People[I].Work==EValeWork::Grind && Data.People[I].SecondsLeft<=8.f));
+        const bool bEngaged=!bOnShift && (I==TalkPartner || (I==Speaker && Distance2<FMath::Square(520.)));
         const bool bSpeak=(I==Speaker && bEngaged) || (bTrading && I==Data.MarketSpeaker);
         const FVector Eye=Player->GetPawn()->GetPawnViewLocation();
         const bool bLook=Body->TurnToVisitor(Eye,bEngaged,Dt);

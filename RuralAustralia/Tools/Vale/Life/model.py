@@ -18,6 +18,8 @@ class Kernel:
         self.lib.archived.argtypes = [c_int, POINTER(c_int), c_int, POINTER(c_int)]
         self.lib.checkpoint.argtypes = [c_int, POINTER(c_int), c_int, POINTER(c_int), c_int]
         self.lib.profile.argtypes = [c_int, c_int]
+        self.lib.discuss_mill.argtypes = [c_int] * 8 + [POINTER(c_int)]
+        self.lib.discuss_mill.restype = c_char_p
         self.lib.action.argtypes = self.lib.story.argtypes = self.lib.decision.argtypes = [c_int]
         self.lib.market.argtypes = [POINTER(c_int), c_int, POINTER(c_int)]
         self.lib.describe.argtypes = [POINTER(c_int), c_int, c_int, POINTER(c_int)]
@@ -150,6 +152,16 @@ class Kernel:
             return self.decisions[row[6]]
         return self.stories[row[2]]
 
+    def discuss_mill(self, view):
+        """Use the same stock, memory and permission checks as local play."""
+        supplies, action = view["local"], c_int()
+        flour = supplies["flour"]
+        words = self.lib.discuss_mill(
+            supplies["debris"], view["ford_closed"], supplies["stock"], flour,
+            view["personal"]["help"], view.get("day", 1), supplies.get("promised_sack", False),
+            "grind" in view["permitted"], action)
+        return words.decode().replace("{flour}", str(flour)), self.actions[action.value]
+
     def observe(self, state, person):
         """Limit model context to this person's own life and what they can observe."""
         values = self._pack(state)
@@ -176,6 +188,8 @@ class Kernel:
                 local["rushes"] = "ready for weaving at Greenbank"
             if state["fen.screen"]:
                 local["screen_edge"] = "red wool" if state["fen.border"] == 2 else "green"
+        if person == "tom" and self.actions[state["tom.errand"]] == "grind":
+            local["promised_sack"] = True
         if person in ("iona", "tom") and state["fen.saved"]:
             local["sheltered"] = "the red edge kept an extra sack dry"
         return {

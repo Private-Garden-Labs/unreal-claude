@@ -1,4 +1,5 @@
 #include "ValeWorld.h"
+#include "ValeResidentMesh.h"
 #include "ValeWater.h"
 #include "WaterField.h"
 
@@ -92,6 +93,16 @@ void AValeWorld::BindEnvironment()
             }
         }
         if (It->ActorHasTag(TEXT("Vale.Wheel"))) Wheels.Add(*It);
+        if (It->ActorHasTag(TEXT("Vale.Generated.Hamlet")))
+        {
+            if (auto* Kit=Cast<UStaticMeshComponent>(It->GetRootComponent()))
+            {
+                RainCover.AddRoof(*Kit);
+                if (auto* Pit=FValeMillDrive::FitPit(*this,*Kit)) PitWheels.Add(Pit);
+                FValeMillDrive Site;
+                if (FValeMillDrive::Fit(*this,*Kit,Site)) Drives.Add(MoveTemp(Site));
+            }
+        }
         if (It->ActorHasTag(TEXT("Vale.Lamp")))
             if (auto* Lamp=It->FindComponentByClass<UPointLightComponent>()) Lamps.Add(Lamp);
         if (It->ActorHasTag(TEXT("Vale.DayBounce")))
@@ -129,9 +140,24 @@ void AValeWorld::BindEnvironment()
 void AValeWorld::WeatherTick(float Seconds)
 {
     const FValeState& S=State();
-    for (auto& Wheel:Wheels)
-        if (Wheel.IsValid() && !S.bFordClosed && !S.bFeedChoked)
-            Wheel->AddActorLocalRotation(FRotator(-Seconds*(8.f+16.f*S.River),0,0));
+    const double Turn=S.bFordClosed || S.bFeedChoked ? 0. :
+        FMath::DegreesToRadians(double(Seconds)*(8.+16.*S.River));
+    if (Turn>0.)
+    {
+        const FQuat Rotation(FVector::YAxisVector,Turn);
+        for (auto& Wheel : Wheels)
+            if (Wheel.IsValid()) Wheel->AddActorLocalRotation(Rotation);
+        for (auto& Pit : PitWheels)
+            if (Pit.IsValid()) Pit->AddLocalRotation(Rotation);
+    }
+    if (!Drives.IsEmpty())
+    {
+        const auto* Miller=Walkers.IsValidIndex(1) ? Cast<UValeResidentMesh>(Walkers[1].Mesh.Get()) : nullptr;
+        const bool bAtMill=S.People.IsValidIndex(1) && S.People[1].Place==EValePlace::Mill;
+        const FVector View=Player.IsValid() && Player->PlayerCameraManager ?
+            Player->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+        for (auto& Drive : Drives) Drive.Step(Seconds,Turn,View,bAtMill,Miller);
+    }
     // Both the stock board and the sky use the same quarter-second gate.
     // The barriers and wheels still interpolate on every frame.
     AtmosphereTimer-=Seconds;
@@ -243,7 +269,14 @@ void AValeWorld::ListenToRoof(FVector Ear,float Seconds)
         FVector(0,540,1020),FVector(0,-540,1020)})
     {
         FHitResult Hit;
-        if (!GetWorld()->LineTraceSingleByChannel(Hit,Ear,Ear+Ray,ECC_Pawn,Query)) continue;
+        const bool bHit=GetWorld()->LineTraceSingleByChannel(Hit,Ear,Ear+Ray,ECC_Pawn,Query);
+        const double Roof=RainCover.Roof(Ear,Ear+Ray);
+        if (Roof<=(bHit ? Hit.Time : 1.))
+        {
+            ++Covered;
+            continue;
+        }
+        if (!bHit) continue;
         const auto* Object=Hit.GetActor();
         if (!Object) continue;
         if (Object->ActorHasTag(TEXT("Vale.Generated.Cleft"))) ++Stone;

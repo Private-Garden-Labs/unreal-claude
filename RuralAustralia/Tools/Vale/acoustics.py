@@ -139,7 +139,7 @@ def build(t):
     from common import place,load,log,V
     rng=Random(87)
     tracks={kind:ready(kind) for kind in ("Rain","Wind","Thunder","Wheel","Lap","Painter")}
-    tracks.update({kind:ready(kind,"/Game/PostOffice/S_Wattle"+kind) for kind in ("Riffles","Falls")})
+    tracks.update({kind:load(ROOT+"S_Vale"+kind) for kind in ("Riffles","Falls")})
     for key,source in (("Leaves","foliage_rustle_close"),("Trickle","water_trickle1"),("Mire","puddles_close")):
         for i in range(1,4):
             tracks[key+str(i)]=ready(key+str(i),SPOT+source+f"_lp_0{i}")

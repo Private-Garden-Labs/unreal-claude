@@ -274,7 +274,7 @@ void UValeResidentMesh::Delivery(const FValeState& State,float Dt,bool bWalking)
     }
     else if (bTip)
     {
-        // Pour over the receiving bag at the mill chute and fold the
+        // Pour over the intake grate at the mill and fold the
         // slack cloth. Completed stock stays exclusively in the ledger.
         // Lower both hands towards the base as the mouth tips. The rear
         // foot holds its ground while Tom bends at the knees and waist.

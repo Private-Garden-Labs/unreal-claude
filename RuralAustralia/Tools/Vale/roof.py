@@ -7,6 +7,20 @@ from statistics import median
 from frames import session
 
 
+def bridge_passage(records):
+    """Use moving rain samples to verify a crossing above the closed ford."""
+    from basin import DECK,NODES
+    cx,cy=NODES["Crown"]
+    # The rain field follows the third-person camera. Its height must
+    # clear the deck, and its course must enter and leave on opposite banks.
+    deck=[r["eye"] for r in records if abs(r["eye"][0]-cx)<2
+          and NODES["West"][1]<r["eye"][1]<NODES["East"][1]
+          and r["eye"][2]>DECK["Crown"]]
+    if not deck or deck[0][1]<=cy+2 or deck[-1][1]>=cy-2:
+        raise ValueError("The high-water walk did not cross Bell Bridge")
+    return dict(samples=len(deck),start=deck[0],end=deck[-1])
+
+
 def analyse(label):
     folder=session(label)
     log=(folder/"Game.log").read_text(encoding="utf-8-sig",errors="ignore")
@@ -37,6 +51,24 @@ def analyse(label):
     summary["near_openings"]=[r["eye"] for r in rooms if r["visible"]]
     if outside and summary["open"]["close"]>=10 and not summary["open"]["visible"]:
         raise ValueError(f"Sky-facing drops have disappeared {label}")
+    launch=json.loads((folder/"Run.json").read_text(encoding="utf-8-sig"))
+    if launch.get("route")=="GreywashHigh.csv":
+        if not re.search(r"VALE_STOCK .*ford 1\b",log) or "VALE_CHECK SpringArrival PASS" not in log:
+            raise ValueError("Expected a closed ford and arrival at the spring")
+        summary["bell_bridge"]=bridge_passage(records)
+    if "-ValeMarket=2" in launch["tests"]:
+        # Deliberately select by the workroom position, not by whether the
+        # probe thinks the camera has cover. A missing roof reports floor.
+        chute=[r for r in stable if all(abs(a-b)<.12 for a,b in
+               zip(r["eye"],(52.55,10.49,10.65)))]
+        mill=group(chute)
+        summary["mill"]=mill
+        if (len(chute)<3 or mill["close"]<10 or mill["visible"] or
+                min(r["dz"] for r in chute)<2.2):
+            raise ValueError(f"{label} mill intake exposed {mill['visible']}/{mill['close']} close drops "
+                             f"in {len(chute)} stable samples")
+        if not outside or not summary["open"]["visible"]:
+            raise ValueError(f"{label} needs visible rain in the yard")
     (folder/"Shelter.json").write_text(json.dumps(dict(summary=summary,records=records),indent=2))
     print(label,summary)
     return summary

@@ -130,6 +130,8 @@ def check(dest,folder,baseline):
                      for prop in ("SoundingStaff","Oats","Riddle","Coverlet","MillersPlaid","TollCheck"))
         roots.update("/Game/Vale/Hamlet/Residents/SM_WF_Rush_" + prop
                      for prop in ("Binding","Seasoned","Stubble","Marker","Frame","Plain","Madder"))
+        roots.update("/Game/Vale/Hamlet/Millworks/SM_WF_" + key for key in
+                     ("PitWheel", "Nut", "Runner", "Drum", "Scoop", "Charge"))
         roots.update("/Game/Vale/Biomes/Botany/SM_Vale_FeatherReed_" + key for key in ("A","B"))
         roots.update("/Game/Vale/Materials/Stone/" + key for key in survey.get("fell_stone",{}))
         roots.update(survey.get("canopy",{}).get("retained_variants",{}))

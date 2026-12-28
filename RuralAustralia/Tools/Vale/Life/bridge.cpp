@@ -46,6 +46,18 @@ VALE_API const char* action(int Index)
     return Index >= 0 && Index < int(Plan::Limit) ? Actions[Index] : nullptr;
 }
 
+// The returned string is an immutable template. Only the local flour
+// count can be substituted by the caller.
+VALE_API const char* discuss_mill(int Debris, int Closed, int Stock, int Flour, int HelpDay,
+                                  int Today, int Grinding, int MayGrind, int* Choice)
+{
+    if (!Choice) return nullptr;
+    const auto Reply = DiscussMill(Debris != 0, Closed != 0, Stock, Flour, HelpDay, Today,
+                                   Grinding != 0, MayGrind != 0);
+    *Choice = int(Reply.Action);
+    return Reply.Words;
+}
+
 VALE_API const char* story(int Index)
 {
     return Index >= 0 && Index < int(Kind::Limit) ? Stories[Index] : nullptr;

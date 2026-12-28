@@ -89,6 +89,32 @@ def parse_stream(raw, permitted):
     return reply
 
 
+def event_summary(raw):
+    """Only fixed event categories can leave the worker during a failed probe."""
+    from providers import strict_object
+    labels = {"thread.started": "thread", "turn.started": "turn", "turn.completed": "complete",
+              "error": "error", "turn.failed": "failed", "warning": "warning"}
+    categories = []
+    for line in raw.splitlines()[:12]:
+        try:
+            event = strict_object(line)
+            kind = event["type"]
+            if kind in ("item.started", "item.completed"):
+                item = event["item"]["type"]
+                label = {"agent_message": "message", "reasoning": "reasoning"}.get(item, "forbidden-item")
+            else:
+                label = labels.get(kind, "unknown-event")
+        except (ValueError, KeyError, TypeError, RecursionError):
+            label = "invalid-event"
+        categories.append(label)
+    return " ".join(categories) or "empty"
+
+
+class CliExit(ValueError):
+    def __init__(self, code, raw):
+        super().__init__(f"CLI exit {int(code)}. Events {event_summary(raw)}")
+
+
 def command(path, schema):
     result = [str(path), "exec", "--ephemeral", "--ignore-user-config", "--json",
               "--color", "never", "--sandbox", "read-only", "--skip-git-repo-check",
@@ -125,8 +151,9 @@ def run(path, schema, prompt, deadline=38):
                 result = worker.stdout.read(MAX_BODY + 1)
                 if len(result) > MAX_BODY:
                     raise ValueError("Excessive output")
-                if worker.wait() != 0:
-                    raise ValueError("Codex did not complete")
+                code = worker.wait()
+                if code:
+                    raise CliExit(code, result)
                 return result
             finally:
                 timer.cancel()
@@ -148,11 +175,25 @@ class Codex:
             raise FileNotFoundError("Set VALE_CODEX_BIN on the server to a trusted native CLI.")
         self.binary = path
         self.kernel = Kernel()
+        self.diagnostic = "No request"
 
     def request(self, observation, words):
         from providers import response_schema
+        self.diagnostic = "Checking the village observation"
         guest = QUESTIONS[words]
         data = facts(self.kernel, observation)
         permitted = tuple(data["permitted"])
         prompt = PROMPT + json.dumps(dict(scene=data, visitor=guest), ensure_ascii=True)
-        return parse_stream(run(self.binary, response_schema(permitted), prompt), permitted)
+        self.diagnostic = "Starting the restricted CLI or reading its output"
+        try:
+            raw = run(self.binary, response_schema(permitted), prompt)
+        except CliExit as exc:
+            self.diagnostic = str(exc)
+            raise
+        try:
+            result = parse_stream(raw, permitted)
+        except (ValueError, KeyError, TypeError, RecursionError):
+            self.diagnostic = "Validating the reply. Events " + event_summary(raw)
+            raise
+        self.diagnostic = "Validating the action in the simulation"
+        return result

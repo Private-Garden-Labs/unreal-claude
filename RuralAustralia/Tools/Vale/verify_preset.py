@@ -36,17 +36,25 @@ def run():
     setting,=[line for line in engine.splitlines() if 'Name="DDCvar.PawnClass"' in line]
     assert 'DefaultValueInt=0,' in setting
     assert "GlobalDefaultGameMode=/Game/Blueprints/GM_Sandbox.GM_Sandbox_C" in engine
-    assert "GameDefaultMap="+basin.LEVEL+"." in engine
+    for key in ("GameDefaultMap","EditorStartupMap"):
+        assert re.findall(r"(?m)^"+key+r"=(.+)$",engine)==[basin.LEVEL+".L_AsterVale"],key
+    content=PROJECT/"Content"
+    regions=content/"Vale"/"Regions"
+    assert list(regions.rglob("*.umap"))==[regions/"L_AsterVale.umap"]
+    for retired in ("RuralAustralia","RuralMenu","RuralPlayer","PostOffice"):
+        assert not any((content/retired).rglob("*.umap")),retired
     assert re.findall(r'(?m)^\+MapsToCook=\(FilePath="([^"]+)"\)',cook)==[basin.LEVEL]
     assert "DefaultPlayerInputClass=/Script/RuralExplorer.ExplorerPlayerInput" in controls
     assert list(map(int,re.findall(r'Command="ExplorerMap (\d+)"',controls)))==list(range(1,len(basin.STOPS)+1))
     assert not re.search(r'(?m)^\+DebugExecBindings=.*Escape',controls)
     assert load("/Game/Input/IMC_Sandbox")
     assert load("/Game/Vale/Travel/T_AsterSurvey")
+    for kind in ("Riffles","Falls"):
+        assert isinstance(load("/Game/Vale/Sound/S_Vale"+kind),u.SoundWave)
     assert load("/Game/Vale/Sound/T_AsterFooting").get_editor_property("availability")==u.TextureAvailability.CPU
     assert all('/Game/'+folder+'/' not in engine+controls+cook
                for folder in ('RuralAustralia','RuralMenu','RuralPlayer','PostOffice'))
-    log("Active survey, player bindings and cook configuration verified")
+    log("Aster Vale is the sole player region. Survey, bindings and cook configuration verified")
 
 
 if __name__=="__main__":

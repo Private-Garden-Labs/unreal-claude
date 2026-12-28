@@ -4,7 +4,9 @@
 #include "AudioMixerBlueprintLibrary.h"
 #include "ValeWorld.h"
 #include "ValeFlock.h"
+#include "ValeLedger.h"
 #include "ValeSwifts.h"
+#include "ValeResidentMesh.h"
 #include "ValeLayers.h"
 #include "ValeWater.h"
 #include "ValeWalk.h"
@@ -12,6 +14,7 @@
 #include "DistrictBikes.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -38,6 +41,7 @@ namespace Explorer
     namespace Conversation
     {
         bool AnswerForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine);
+        bool MillForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine);
     }
 }
 
@@ -69,12 +73,14 @@ void UExplorerViewport::CheckVale(float DeltaSeconds,APlayerController* PC)
     static const bool Hike=FParse::Param(Args,TEXT("ValeHike"));
     static int32 Chapter=0;
     static const bool Social=FParse::Value(Args,TEXT("ValeSocial="),Chapter);
+    static int32 MillDay=0;
+    static const bool MillVisit=FParse::Value(Args,TEXT("ValeMiller="),MillDay);
     static const bool AnswerCheck=FParse::Param(Args,TEXT("ValeAnswerCheck"));
     static int32 Work=0;
     static const bool Bridge=FParse::Value(Args,TEXT("ValeBridge="),Work);
     static int32 Single=0;
     static const bool View=FParse::Value(Args,TEXT("ValeView="),Single);
-    if ((!Tour && !Check && !Profile && !View && !Aerial && !Bend && !Scenery && !Room && !Social && !AnswerCheck && !Paths && !Hike && !Bicycle && !Story && !Bed && !Weather && !Heritage && !Bridge && !Heft && !Wings && !Layers && !Belfry) || !Valley.IsValid()) return;
+    if ((!Tour && !Check && !Profile && !View && !Aerial && !Bend && !Scenery && !Room && !Social && !AnswerCheck && !MillVisit && !Paths && !Hike && !Bicycle && !Story && !Bed && !Weather && !Heritage && !Bridge && !Heft && !Wings && !Layers && !Belfry) || !Valley.IsValid()) return;
 
     static int32 Stage=0, Sample=0;
     static double Elapsed=0, Last=FPlatformTime::Seconds();
@@ -604,6 +610,244 @@ void UExplorerViewport::CheckVale(float DeltaSeconds,APlayerController* PC)
         }
         if (Elapsed>1.) Finish();
         return;
+    }
+    if (MillVisit)
+    {
+        // Two separate processes per world. Approach the residents at their
+        // live positions, then use the normal interaction and Slate controls.
+        constexpr int32 Iona=0, Tom=1;
+        static const bool Linked=FParse::Param(Args,TEXT("ValeAI"));
+        const auto& S=Valley->State();
+        if (Stage==1 && Linked && !S.bConnected && Elapsed<18.) return;
+        if ((MillDay!=1 && MillDay!=2) || S.Day!=MillDay || S.People.Num()!=3 ||
+            Linked!=S.bConnected || !Valley->CanDiscussMill(Tom) ||
+            Valley->CanDiscussMill(Iona) || Valley->CanAsk())
+        {
+            Assert(false,TEXT("MillWorld")); Finish(); return;
+        }
+        auto Approach=[&](int32 Target)
+        {
+            const FVector Goal=Valley->ResidentAt(Target);
+            const FVector Here=Goal+(Target==Tom?FVector(-205,0,108):FVector(0,203,109));
+            const FRotator Aim(-10.,(Goal-Here).Rotation().Yaw-13.,0.);
+            Motion->StopMovementImmediately();
+            Assert(Person->TeleportTo(Here,FRotator(0,Aim.Yaw,0),false,false),TEXT("MillApproach"));
+            PC->SetControlRotation(Aim);
+            Motion->SetMovementMode(MOVE_Falling);
+            PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+        };
+        auto Waiting=[&](double Delay)
+        {
+            return Elapsed<Delay || FScreenshotRequest::IsScreenshotRequested() ||
+                ((S.bMeetingQueued || S.bAwaitingReply) && Elapsed<16.);
+        };
+        if (Stage==1)
+        {
+            if (Elapsed<.8) return;
+            Assert(!S.bCarryingGrain && S.MillDueMinute==INDEX_NONE &&
+                S.People[Tom].Meetings==(MillDay==1?0:2) && S.Flour==(MillDay==1?5:7),
+                TEXT("MillBefore"));
+            if (!bFirstPerson) Tap(EKeys::V);
+            if (MillDay==2)
+            {
+                Assert(S.People[Tom].LastHelpDay==1 && S.People[Iona].Meetings==2,TEXT("MillRemembered"));
+                Stage=4;
+            }
+            Approach(MillDay==1?Iona:Tom);
+        }
+        else if (Stage==2)
+        {
+            if (Waiting(2.1)) return;
+            Assert(Valley->Nearby()==Iona && Motion->IsMovingOnGround(),TEXT("MillFarmer"));
+            Tap(EKeys::E);
+        }
+        else if (Stage==3)
+        {
+            if (Waiting(.9)) return;
+            Assert(S.People[Iona].Meetings==1 && !S.bCarryingGrain,TEXT("MillOffer"));
+            Tap(EKeys::E);
+        }
+        else if (Stage==4)
+        {
+            if (Waiting(.9)) return;
+            Assert(S.People[Iona].Meetings==2 && S.bCarryingGrain,TEXT("MillCarry"));
+            Approach(Tom);
+        }
+        else if (Stage==5)
+        {
+            if (Waiting(2.1)) return;
+            Assert(Valley->Nearby()==Tom && Motion->IsMovingOnGround(),TEXT("MillInReach"));
+            if (MillDay==1)
+            {
+                Tap(EKeys::T);
+                FString Blocked;
+                Assert(Explorer::Conversation::MillForCheck(Conversation,true,Blocked) &&
+                    Blocked.Contains(TEXT("leave the grain")) && S.bCarryingGrain &&
+                    !S.People[Tom].Meetings && !S.bMeetingQueued,TEXT("MillNoImplicitTrade"));
+                CloseConversation();
+                Tap(EKeys::E);
+            }
+        }
+        else if (Stage==6)
+        {
+            if (Waiting(1.15)) return;
+            Assert(!S.bMeetingQueued && !S.bCarryingGrain && S.People[Tom].LastHelpDay==1 &&
+                S.People[Tom].Meetings==MillDay && S.MillDueMinute==INDEX_NONE,TEXT("MillHandoff"));
+            if (MillDay==1) Capture(TEXT("Vale_MillHandoff"),true);
+        }
+        else if (Stage==7)
+        {
+            if (Waiting(.65)) return;
+            Tap(EKeys::T);
+            Assert(Conversing(),TEXT("MillPanel"));
+        }
+        else if (Stage==8)
+        {
+            if (Waiting(.62)) return;
+            FString Initial;
+            Assert(Explorer::Conversation::MillForCheck(Conversation,true,Initial) &&
+                S.bAwaitingReply==Linked && S.People[Tom].Meetings==MillDay+1,TEXT("MillQuestion"));
+        }
+        else if (Stage==9)
+        {
+            if (Waiting(1.52)) return;
+            FString Shown;
+            const bool bAnswer=Explorer::Conversation::MillForCheck(Conversation,false,Shown) &&
+                !S.bMeetingQueued && !S.bAwaitingReply && S.People[Tom].Meetings==MillDay+1 &&
+                (MillDay==1 ? S.MillDueMinute!=INDEX_NONE && Shown.Contains(TEXT("stones turn")) :
+                    S.MillDueMinute==INDEX_NONE && Shown.Contains(TEXT("7 measures")));
+            Assert(bAnswer,TEXT("MillVisible"));
+            Assert(Valley->Drives.Num()==1 &&
+                ValeLedger::MillMatches(Valley->Drives[0].Readout(),S),TEXT("MillSlate"));
+            const FTCHARToUTF8 Text(*Shown);
+            const auto Signature=FSHA1::HashBuffer(Text.Get(),Text.Length());
+            UE_LOG(LogTemp,Display,TEXT("VALE_MILL day %d link %d meetings %d trust %d flour %d due %d sha1 %s"),
+                S.Day,Linked,S.People[Tom].Meetings,S.People[Tom].Trust,S.Flour,S.MillDueMinute,*Signature.ToString());
+            Capture(MillDay==1?TEXT("Vale_MillPromise"):TEXT("Vale_MillReturn"),true);
+        }
+        else if (Stage==10)
+        {
+            if (Waiting(.9)) return;
+            if (MillDay==2 || Linked)
+            {
+                CloseConversation();
+                Assert(!Conversing(),TEXT("MillClosed"));
+                if (Linked || bFailed) { Finish();return; }
+                // Skip the first day's job and join the same inspection below.
+                Stage=17;
+            }
+            else
+            {
+                // Tom must be free to leave the conversation and collect his sack.
+                Assert(Valley->Life.ReviewMillShift(),TEXT("MillShift"));
+            }
+        }
+        else
+        {
+            auto* Worker=Cast<UValeResidentMesh>(Valley->Walkers[Tom].Mesh.Get());
+            const auto* Mill=Valley->Places.Find(TEXT("Mill"));
+            if (!Worker || !Mill || Elapsed>23.)
+            {
+                UE_LOG(LogTemp,Display,TEXT("VALE_MILL stalled at %d stock %d flour %d"),Stage,S.MillStock,S.Flour);
+                Assert(false,TEXT("MillWorker")); Finish();return;
+            }
+            if (Stage==11)
+            {
+                if (S.People[Tom].SecondsLeft>2.f) return;
+                if (Conversing()) CloseConversation();
+                Assert(!Conversing(),TEXT("MillClosed"));
+                Assert(Worker->AtSkid() && S.MillStock==3 && S.Flour==5,TEXT("MillSkid"));
+                const FVector Aim=Valley->ResidentAt(Tom)+FVector(32.,0.,105.);
+                PC->SetControlRotation((Aim-Person->GetPawnViewLocation()).Rotation());
+                PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+            }
+            else if (Stage==12)
+            {
+                if (S.MillDueMinute!=INDEX_NONE) return;
+                Assert(Worker->HandledLoad() && S.MillStock==2 && S.Flour==6,TEXT("MillStockChange"));
+            }
+            else if (Stage==13)
+            {
+                if (Waiting(1.7)) return;
+                Assert(Worker->HandledLoad() && Worker->WasRecentlyRendered(.53f),TEXT("MillLift"));
+                Capture(TEXT("Vale_MillLift"),true);
+            }
+            else if (Stage==14)
+            {
+                if (Waiting(1.6)) return;
+                const FVector Stand=Mill->Foot+FVector(373.,-72.,153.);
+                const FVector Aim=Mill->Foot+FVector(716.5,-134.8,142.);
+                const FRotator Facing(-5.,(Aim-Stand).Rotation().Yaw,0.);
+                Motion->StopMovementImmediately();
+                Assert(Person->TeleportTo(Stand,FRotator(0.,Facing.Yaw,0.),false,false),TEXT("MillDoor"));
+                Motion->SetMovementMode(MOVE_Falling);
+                PC->SetControlRotation(Facing);
+                PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+            }
+            else if (Stage==15)
+            {
+                if (!Worker->Pouring()) return;
+                double Grip=0.,Angle=0.;
+                Assert(Worker->CheckPour(Grip,Angle) && Motion->IsMovingOnGround() &&
+                    Worker->WasRecentlyRendered(.53f) && S.MillStock==2 && S.Flour==6,TEXT("MillPour"));
+                UE_LOG(LogTemp,Display,TEXT("VALE_MILL grip %.2f cm tilt %.1f deg stock %d flour %d"),
+                    Grip,Angle,S.MillStock,S.Flour);
+                Capture(TEXT("Vale_MillPour"),true);
+            }
+            else if (Stage==16)
+            {
+                if (Waiting(1.47)) return;
+                const FVector Stand=Mill->Foot+FVector(553.,19.,153.);
+                const FVector Aim=Mill->Foot+FVector(758.,-233.,244.);
+                const FRotator Facing=(Aim-Stand).Rotation();
+                Motion->StopMovementImmediately();
+                Assert(Valley->Drives.Num()==1 && Valley->PitWheels.Num()==1 &&
+                    Valley->PitWheels[0].IsValid() && !Valley->PitWheels[0]->IsCollisionEnabled() &&
+                    Person->TeleportTo(Stand,FRotator(0.,Facing.Yaw,0.),false,false),TEXT("MillDrive"));
+                Motion->SetMovementMode(MOVE_Falling);
+                PC->SetControlRotation(FRotator(9.,Facing.Yaw,0.));
+                PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+            }
+            else if (Stage==17)
+            {
+                const auto& Drive=Valley->Drives[0];
+                if (Drive.AtHead()<4) return;
+                Assert(Drive.Inspect(false) && Motion->IsMovingOnGround() &&
+                    S.MillStock==2 && S.Flour==6,TEXT("MillHoist"));
+                Capture(TEXT("Vale_MillHoist"),true);
+            }
+            else if (Stage==18)
+            {
+                if (MillDay==1)
+                {
+                    if (Waiting(5.)) return;
+                    Assert(Valley->Drives[0].Inspect(true) && S.MillStock==2 &&
+                        S.Flour==6 && !Worker->Feeding(),TEXT("MillDrained"));
+                }
+                // Stand at the same board after work and on tomorrow's visit.
+                const FVector Stand=Mill->Foot+FVector(559.,-184.,151.);
+                Motion->StopMovementImmediately();
+                Assert(Person->TeleportTo(Stand,FRotator(0.,-44.,0.),false,false),TEXT("MillReadout"));
+                Motion->SetMovementMode(MOVE_Falling);
+                PC->SetControlRotation(FRotator(0.,-44.,0.));
+                PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+            }
+            else if (Stage==19)
+            {
+                if (Waiting(2.5)) return;
+                Assert(ValeLedger::MillMatches(Valley->Drives[0].Readout(),S) &&
+                    S.Flour==5+MillDay && Motion->IsMovingOnGround(),TEXT("MillBalance"));
+                UE_LOG(LogTemp,Display,TEXT("VALE_BOARD day %d sacks %d flour %d"),S.Day,S.MillStock,S.Flour);
+                Capture(TEXT("Vale_MillBalance"),true);
+            }
+            else
+            {
+                if (Waiting(.85)) return;
+                Finish(); return;
+            }
+        }
+        if (bFailed) { Finish();return; }
+        Next();return;
     }
     if (AnswerCheck)
     {

@@ -57,8 +57,14 @@ def trace(edges,start,end):
     raise ValueError(f"No footpath between {start} and {end}")
 
 
-def itinerary(order=ITINERARY):
+def itinerary(order=ITINERARY, *, ford_closed=False):
     edges=graph()
+    if ford_closed:
+        # A submerged causeway is closed in both directions. Keep the two
+        # approaches and let the existing footpath graph find the detour.
+        ford=basin.NODES["Ford"]
+        for neighbour in edges.pop(ford):
+            del edges[neighbour][ford]
     stops={n:(x,y) for n,(_,x,y,_,_) in enumerate(basin.STOPS,1)}
     for a,b in zip(order,order[1:]):
         chain=trace(edges,stops[a],stops[b])
@@ -86,6 +92,17 @@ def pilgrim(t):
     return visits,ledge
 
 
+def high_water(brook):
+    """Keep the original spring walk from Greywood onwards, including all eight stops."""
+    detour=list(itinerary((1,5),ford_closed=True))
+    if not any(dist((x,y),basin.NODES["Crown"])<.01 for _,x,y in detour):
+        raise ValueError("The flood route must cross Bell Bridge")
+    first=next(i for i,v in enumerate(brook) if v[0]==5)
+    if detour[-1]!=brook[first]:
+        raise ValueError("The flood detour must rejoin the regular walk at Greywood")
+    return detour[:-1]+brook[first:]
+
+
 def export(path,checks,visits):
     total=sum(dist(a[1:],b[1:]) for a,b in zip(visits,visits[1:]))
     with path.with_suffix(".tmp").open("w",encoding="ascii") as f:
@@ -104,11 +121,14 @@ def write(t):
     visits=list(itinerary())
     assert tuple(stop for stop,_,_ in visits if stop)==ITINERARY[1:]
     brook,ledge=pilgrim(t)
+    high=high_water(brook)
     extra=list(probes(SimpleNamespace(paths=[(.54,ledge,False)],ground=t.ground)))
     first=len(t.paths)-1
     survey=[row for row in checks if row[0]>=first]
     survey.extend((len(t.paths)+1,*r[1:]) for r in extra)
-    return "\n".join((export(OUT/"Walks.csv",checks,visits),export(OUT/"Greywash.csv",survey,brook)))
+    return "\n".join((export(OUT/"Walks.csv",checks,visits),
+                      export(OUT/"Greywash.csv",survey,brook),
+                      export(OUT/"GreywashHigh.csv",survey,high)))
 
 
 if __name__=="__main__":

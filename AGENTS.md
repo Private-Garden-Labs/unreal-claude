@@ -113,5 +113,4 @@ Keep this a standalone Windows exploration game. The user launches
   and `PROGRESS.md` when their inputs change.
 - Never store service credentials in the client or package. Keep provider
   requests opt-in and server-side. The current offline simulation and the
-  optional authority share the same validated state model. The older project
-  demonstration in `Tools/Legacy` is outside the runtime.
+  optional authority share the same validated state model.

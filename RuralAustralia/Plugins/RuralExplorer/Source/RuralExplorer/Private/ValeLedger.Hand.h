@@ -368,6 +368,20 @@ namespace ValeLedger::Hand
     };
 
     template<class Writer>
+    void DrawMill(int Sacks,int Flour,Writer&& Emit)
+    {
+        // The small slate has a clear face of 42.7 x 31.1 cm. Reserve the
+        // lower edge for a chalk rest, use straw for figures as at market.
+        Chalk<Writer> Pen{Emit};
+        Pen.Write(Part::Mill,"Sacks",Ivory,-18.5,-6.91,6.65,22.5,2.4,0.);
+        Pen.Write(Part::MillCount,Figure(Sacks).Digits,Straw,18.3,-7.16,7.56,11.23,2.4,1.);
+        Pen.Begin(Part::Ornament,5.86);
+        Pen.Rule(-18.85,18.85,-.71);
+        Pen.Write(Part::Flour,"Flour",Ivory,-18.5,5.84,6.65,22.5,2.4,0.);
+        Pen.Write(Part::FlourCount,Figure(Flour).Digits,Straw,18.3,5.58,7.56,11.23,2.4,1.);
+    }
+
+    template<class Writer>
     void Draw(const Page& Book, Writer&& Emit)
     {
         Chalk<Writer>{Emit}.Render(Book);

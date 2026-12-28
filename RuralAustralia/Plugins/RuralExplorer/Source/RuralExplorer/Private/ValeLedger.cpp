@@ -43,15 +43,15 @@ namespace ValeLedger
                 S.BridgeRequested?TEXT("Lamps requested"):TEXT(""));
     }
 
-    static FProcMeshSection PageMesh(const FValeState& S)
+    static FProcMeshSection PageMesh(const FValeState& S,bool bMill=false)
     {
         const auto Season=StringCast<ANSICHAR>(*S.Season);
         const Hand::Page Sheet{Season.Get(),S.Day,S.Grain,S.MillStock,S.Flour,S.Sold,
             S.bFordClosed,S.bFeedChoked,S.bBridgeLit?3:S.bBridgeFunded?2:S.BridgeRequested?1:0};
         FProcMeshSection Section;
-        Section.ProcVertexBuffer.Reserve(5200);
-        Section.ProcIndexBuffer.Reserve(7800);
-        Hand::Draw(Sheet,[&Section](const Hand::Mark& M)
+        Section.ProcVertexBuffer.Reserve(bMill?900:5200);
+        Section.ProcIndexBuffer.Reserve(bMill?1350:7800);
+        auto DrawMark=[&Section,bMill](const Hand::Mark& M)
         {
             const uint32 Start=uint32(Section.ProcVertexBuffer.Num());
             const FColor Ink=FLinearColor(float(M.Colour.R),float(M.Colour.G),float(M.Colour.B),1.f).ToFColor(false);
@@ -59,7 +59,7 @@ namespace ValeLedger
             {
                 auto& V=Section.ProcVertexBuffer.AddDefaulted_GetRef();
                 // Looking inward at the +X face, right is -Y and down is -Z.
-                V.Position=FVector(M.Depth,-P.X,139.-P.Y);
+                V.Position=FVector(M.Depth-(bMill?5.76:0.),-P.X,(bMill?0.:139.)-P.Y);
                 V.Normal=FVector::ForwardVector;
                 V.Tangent=FProcMeshTangent(0.f,-1.f,0.f);
                 V.UV0=FVector2D(P.X/38.,P.Y/38.);
@@ -68,7 +68,9 @@ namespace ValeLedger
             }
             // Reverse mathematical winding once at the Unreal mesh boundary.
             Section.ProcIndexBuffer.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
-        });
+        };
+        if (bMill) Hand::DrawMill(S.MillStock,S.Flour,DrawMark);
+        else Hand::Draw(Sheet,DrawMark);
         return Section;
     }
 
@@ -77,17 +79,21 @@ namespace ValeLedger
         Surface.SetProcMeshSection(0,PageMesh(S));
     }
 
+    void WriteMill(UProceduralMeshComponent& Surface,const FValeState& S)
+    {
+        Surface.SetProcMeshSection(0,PageMesh(S,true));
+    }
+
 #if !UE_BUILD_SHIPPING
-    bool Matches(UProceduralMeshComponent* Surface, const FValeState& S, const FString& LastAccount)
+    static bool MatchesGeometry(UProceduralMeshComponent* Surface,const FValeState& S,bool bMill)
     {
         // Market observations check the actual registered section. Recreating
         // the expected vertices here must never refresh a stale in-world sign.
         if (!Surface || !Surface->IsRegistered() || !Surface->ShouldRender() ||
-            !Surface->GetMaterial(0) || Surface->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
-            LastAccount!=Account(S)) return false;
+            !Surface->GetMaterial(0) || Surface->GetCollisionEnabled()!=ECollisionEnabled::NoCollision) return false;
         const auto* Actual=Surface->GetProcMeshSection(0);
         if (!Actual || !Actual->bSectionVisible || Actual->bEnableCollision) return false;
-        const auto Expected=PageMesh(S);
+        const auto Expected=PageMesh(S,bMill);
         if (Actual->ProcIndexBuffer!=Expected.ProcIndexBuffer ||
             Actual->ProcVertexBuffer.Num()!=Expected.ProcVertexBuffer.Num()) return false;
         for (int32 I=0; I<Actual->ProcVertexBuffer.Num(); ++I)
@@ -98,6 +104,16 @@ namespace ValeLedger
                 !A.Normal.Equals(FVector::ForwardVector)) return false;
         }
         return true;
+    }
+
+    bool Matches(UProceduralMeshComponent* Surface, const FValeState& S, const FString& LastAccount)
+    {
+        return LastAccount==Account(S) && MatchesGeometry(Surface,S,false);
+    }
+
+    bool MillMatches(UProceduralMeshComponent* Surface,const FValeState& S)
+    {
+        return MatchesGeometry(Surface,S,true);
     }
 #endif
 }

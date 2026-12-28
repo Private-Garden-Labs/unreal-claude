@@ -17,6 +17,7 @@ You arrive on the millrace below Bell Bridge. Follow the east bank past the mill
 | Hide or show the small map | H |
 | Speak, accept a sack, deliver it, inspect a marker or ride a bicycle | E |
 | Ask a resident about work, supplies, past visits or the ford | T, then 1–4 or click |
+| Ask Tom to decide whether to run the mill | T, then Enter or click the question below the topics |
 | Pedal, steer, brake, ring the bell, dismount | W, A/D, Space, Q, E |
 | Swim, swim faster, dive, rise | WASD, Shift, C, Space |
 | DLSS Balanced, Quality and DLAA on supported Windows systems | F6, F7, F8 |
@@ -39,7 +40,9 @@ All eight stops belong to one continuous landscape. The numbered shortcuts and m
 
 ## An afternoon in Weirfold
 
-A new world opens at 08:20 on a spring morning. Visit Iona near the fields at Greenbank. Greet her twice within 90 seconds to carry grain. Visit the mill and greet Tom to deliver it. Ask Nell what the river is doing. The first afternoon storm raises the river and interrupts the low crossing. Watch the barrier, waterwheel, stores and Bell Bridge. Residents can fund and install lights there even if you leave them to it.
+A new world opens at 08:20 on a spring morning. Press **3** for Greenbank. Visit Iona near the fields and press **E** twice within 90 seconds to carry grain. Press **4** for Weirfold, then greet Tom outside the mill with **E** to leave the sack. Press **T**, then **Enter** to ask about his plans. If he promises to grind a sack, the panel shows when to watch him collect it. Follow him inside. The buckets lift grain to the hopper above the stone. The slate beside it shows sacks and flour. Come back the following day to see what changed and ask Tom about it.
+
+Ask Nell what the river is doing. The first afternoon storm raises the river and interrupts the low crossing. Watch the barrier, waterwheel, stores and Bell Bridge. Residents can fund and install lights there even if you leave them to it.
 
 The simulation follows the saved clock and accounts for time away when you return. The local world lives in `Play/RuralAustralia/Saved/SaveGames`. Keep that directory with its backup files. Default play needs no external model or account. The [resident and server guide](RuralAustralia/Tools/Vale/Life/README.md) explains the optional local authority and how to opt into hosted conversations. It also describes the limits on what a reply can change.
 
@@ -65,4 +68,4 @@ Preserve local asset edits before changing submodule revisions. Push private ass
 * [Library](CATALOG.md) explains the searchable local catalogue, ownership and reuse.
 * [Development history](PROGRESS.md) tracks tests, limitations and the next work.
 
-The older Wattle Creek project panels, CLI tasks and delivery demo remain archived in [Tools/Legacy](RuralAustralia/Tools/Legacy/WattleCreek/README.md). Their saves remain separate. The valley uses its own residents and storage.
+The only playable world is `/Game/Vale/Regions/L_AsterVale`. The other levels in the private content library are authoring studies and sample assemblies. They stay out of the game package.

@@ -105,6 +105,15 @@ def gutter(m, x, y, top, direction, drain):
 
 def slope(m, high, low, half_length, colour, rafters=True, course=.232, size=.315):
     """A complete roof plane with its underside and two bargeboards."""
+    # Three points define the rain shadow even on a collision-free roof.
+    # Leave the gap for a monitor, open flue or missing bay unbridged.
+    if m.pitches >= 16:
+        raise ValueError("Split roof sections after sixteen slopes")
+    mark = f"Vale_Eave{m.pitches:02}"
+    m.mount(mark+"A", add(high, (0., -half_length, 0.)))
+    m.mount(mark+"B", add(low, (0., -half_length, 0.)))
+    m.mount(mark+"C", add(high, (0., half_length, 0.)))
+    m.pitches += 1
     down = unit(sub(low,high))
     across = mul(Y, 1. if down[0] > 0 else -1.)
     normal = cross(down,across)

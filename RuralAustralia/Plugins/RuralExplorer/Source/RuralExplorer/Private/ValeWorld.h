@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "ValeLife.h"
 #include "ValeMeadow.h"
+#include "ValeMillDrive.h"
 #include "ValeShelter.h"
 #include "ValeWorld.generated.h"
 
@@ -41,6 +42,7 @@ public:
     bool Interact();
     void Visit(int32 Index) { TalkPartner=Index; }
     bool CanAsk() const;
+    bool CanDiscussMill(int32 Index) const { return Life.CanDiscussMill(Index); }
     bool Ask(int32 Index,const FString& Words);
     FText Hint() const;
     const FString& Notice() const { return Reply; }
@@ -115,6 +117,8 @@ private:
     TWeakObjectPtr<AExponentialHeightFog> Mist;
     TWeakObjectPtr<AValeWaterInteractions> Water;
     TArray<TWeakObjectPtr<AActor>> Wheels;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> PitWheels;
+    TArray<FValeMillDrive> Drives;
     TMap<FName,TWeakObjectPtr<AActor>> Signals;
     TArray<TWeakObjectPtr<AActor>> Arms,MillLoads,FarmLoads;
     TArray<TWeakObjectPtr<AActor>> BridgeLanterns;

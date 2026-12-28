@@ -141,7 +141,7 @@ namespace ValeIO
             TEXT("ValeShelter"), TEXT("ValeFootfalls"), TEXT("ValeListen"), TEXT("ValeLifeCheck"), TEXT("ValeBelfry"),
             TEXT("ValeWorkers"), TEXT("ValePressure"), TEXT("NoValePressure"), TEXT("ValePressureStudy"),
             TEXT("MeasureBoughs"), TEXT("SurveyGorge"), TEXT("DynamicLeafShadows"), TEXT("ValeChamber"),
-            TEXT("Greywash"), TEXT("RoofAudit"),
+            TEXT("Greywash"), TEXT("RoofAudit"), TEXT("ValeMiller"),
             TEXT("ValeHour"), TEXT("ValeDay"), TEXT("ValeSeed"), TEXT("ValeRain"),
             TEXT("ValeServerCheck"), TEXT("ValeAnswerCheck"), TEXT("ValeWaterAudit"), TEXT("ValeWaterCapture"),
             TEXT("ValeWaterSwimTest"), TEXT("ValeWaterSpawnTest"), TEXT("ValeWaterRunoffTest"),
@@ -235,12 +235,14 @@ struct FValeLife::FSession
     double Fraction = 0, SaveIn = 30, SyncIn = .65;
     bool bFirstRequest = true, bSupportsIntent = true;
     bool bWritable = true, bRecovered = false, bConnected = false, bReason = false;
-    bool bProvider = false, bPreset = false;
+    bool bProvider = false, bPreset = false, bMiller = false;
     bool bAnswerCheck = false;
     FHttpRequestPtr Request;
     FString SentKind, SentId;
 #if !UE_BUILD_SHIPPING
     int ProbeStep = INDEX_NONE;
+    bool bMillProbe = false;
+    bool bObserveMill = false;
     int MarketCase = 0;
     int FenCase = 0;
     bool bFenReady = false;
@@ -401,6 +403,14 @@ struct FValeLife::FSession
             UE_LOG(LogValeLife, Display, TEXT("Migrated Weirfold v%d to v%d. Original checkpoints retained."), Schema, Weirfold::Version);
     }
 
+    // Step handles the errand on the first five-minute tick at or after
+    // its deadline. Keep the work, store count and panel on the same tick.
+    static int WorkTick(int Due)
+    {
+        const int T = Weirfold::MinutesAt(Due);
+        return Due - Weirfold::SecondsAt(T) + Weirfold::SecondsAt(((T + 4) / 5) * 5);
+    }
+
     void Present(FValeState& Out) const
     {
         const Weirfold::Climate Sky = W.Weather(TestRain);
@@ -419,11 +429,15 @@ struct FValeLife::FSession
         Out.bFordClosed = W.Closed != 0;
         Out.bCarryingGrain = W.Cargo != 0;
         Out.bConnected = bConnected;
+        Out.bMeetingQueued = !Queue.IsEmpty();
         Out.bAwaitingReply = bConnected && (!WatchId.IsEmpty() || Queue.ContainsByPredicate(
             [](const FMeeting& M){ return M.bReason; }));
         Out.Grain = W.Grain;
         Out.Flour = W.Flour;
         Out.MillStock = W.MillStock;
+        const auto& Tom = W.Locals[Weirfold::Miller];
+        Out.MillDueMinute = Tom.Errand == int(Weirfold::Plan::Grind) ?
+            Weirfold::MinutesAt(WorkTick(Tom.Due)) : INDEX_NONE;
         Out.Sold = W.Sold;
         Out.bFeedChoked = W.Debris != 0;
         Out.bBridgeLit = W.Bridge.Opened != 0;
@@ -489,7 +503,7 @@ struct FValeLife::FSession
                 const bool bPromised=Person.Errand==int(Plan) ||
                     (bCarry && Person.Errand==int(Weirfold::Plan::Portage));
                 const int Morning=bCarry?630:665, Afternoon=bCarry?885:930;
-                const int Due=bPromised?Person.Due:
+                const int Due=bPromised?WorkTick(Person.Due):
                     T<=Morning?W.After(Morning-T):T<=Afternoon?W.After(Afternoon-T):0;
                 const bool bAvailable=bPromised?W.CanDo(I,Weirfold::Plan(Person.Errand)):
                     (W.CanDo(I,Plan) && (!bCarry || !W.Cargo));
@@ -547,7 +561,7 @@ struct FValeLife::FSession
             !ValeIO::Header(Root, Identity) || (WorldId != TEXT("offline") && Identity != WorldId)) return false;
 #if !UE_BUILD_SHIPPING
         bool bProbe = false;
-        if ((ProbeStep != INDEX_NONE || bAnswerCheck) &&
+        if ((ProbeStep != INDEX_NONE || bAnswerCheck || bMillProbe) &&
             (!Root->TryGetBoolField(TEXT("probe"), bProbe) || !bProbe)) return false;
 #endif
         bool bIntent = false;
@@ -556,7 +570,14 @@ struct FValeLife::FSession
         if (!bIntent && Queue.ContainsByPredicate([](const FMeeting& M){ return !M.Intent.IsEmpty(); })) return false;
         bool bPresetOnly = false;
         if (Root->HasField(TEXT("preset")) && !Root->TryGetBoolField(TEXT("preset"), bPresetOnly)) return false;
-        if (bAnswerCheck && !(bPresetOnly && bIntent)) return false;
+        bool bLocalMill = false;
+        if (Root->HasField(TEXT("miller")) && !Root->TryGetBoolField(TEXT("miller"), bLocalMill)) return false;
+        if (bLocalMill && !(bPresetOnly && bIntent)) return false;
+#if !UE_BUILD_SHIPPING
+        if (bMillProbe && !bLocalMill) return false;
+#endif
+        if (bAnswerCheck && (bLocalMill || !(bPresetOnly && bIntent))) return false;
+        bMiller = bLocalMill;
         bPreset = bPresetOnly;
         bSupportsIntent = bIntent;
         WorldId = Identity;
@@ -809,6 +830,7 @@ struct FValeLife::FSession
             !ValeIO::Review(TEXT("-ValeNoRainContacts")) || !ValeIO::Review(TEXT("-ValeNoCaustics")) ||
             !ValeIO::Review(TEXT("-ValeServer -ValeSocial=2")) || !ValeIO::Review(TEXT("-ValeConversationCheck")) ||
             !ValeIO::Review(TEXT("-ValeAI -ValeAnswerCheck")) ||
+            !ValeIO::Review(TEXT("-ValeMiller=1 -ValeServer")) ||
             !ValeIO::Review(TEXT("-ValeSeries=0")) || !ValeIO::Review(TEXT("-ValeSeries=-1")) ||
             !ValeIO::Review(TEXT("-ValeSeries=3x")) || !ValeIO::Review(TEXT("-ValeSeries=2147483648")) ||
             !ValeIO::Review(TEXT("-ValeSeries=6 -ValeSeries=7")) || !ValeIO::Review(TEXT("-ValeHour=nan")) ||
@@ -1006,6 +1028,47 @@ void FValeLife::Start(int32 RegionSeed)
     const TCHAR* Args = FCommandLine::Get();
     int32 VisitSeries = 0;
 #if !UE_BUILD_SHIPPING
+    int32 MillChapter = 0;
+    if (FParse::Value(Args, TEXT("ValeMiller="), MillChapter))
+    {
+        S.bWritable = false;
+        int32 Series = 0;
+        const bool bValid = FParse::Value(Args, TEXT("ValeSeries="), Series) && Series > 0 &&
+            (MillChapter == 1 || MillChapter == 2) && !FParse::Param(Args, TEXT("ValeServer")) &&
+            !FParse::Param(Args, TEXT("ValeServerCheck")) && !FParse::Param(Args, TEXT("ValeAnswerCheck"));
+        if (bValid)
+        {
+            const FString Stem = FPaths::ProjectSavedDir() / TEXT("ValeChecks") /
+                FString::Printf(TEXT("Miller%d"), Series);
+            if (FParse::Param(Args, TEXT("ValeAI")))
+            {
+                S.bMillProbe = S.bReason = true;
+                S.Link = Stem + TEXT(".link");
+            }
+            else
+            {
+                // Two isolated checkpoints. The second launch processes
+                // exactly one game day away using the production loader.
+                const FString First = Stem + TEXT("-1.json");
+                S.Filename = Stem + FString::Printf(TEXT("-%d.json"), MillChapter);
+                bool bFresh = !IFileManager::Get().FileExists(*S.Filename);
+                if (bFresh && MillChapter == 2)
+                {
+                    const auto Root = ValeIO::Read(First);
+                    int64 Then = 0;
+                    bFresh = Root && Root->TryGetNumberField(TEXT("updated"), Then) && Then > 0 &&
+                        Then < MAX_int64 - Weirfold::DaySeconds &&
+                        S.Restore(Root, Weirfold::Version, Then + Weirfold::DaySeconds);
+                }
+                S.bWritable = bFresh;
+                S.bObserveMill = bFresh && MillChapter == 1;
+            }
+        }
+        if (!S.bWritable && !S.bMillProbe)
+            UE_LOG(LogValeLife, Error, TEXT("Miller review requires a fresh, isolated series and a valid day."));
+        S.Present(Current);
+        return;
+    }
     if (FParse::Value(Args, TEXT("ValeMarket="), S.MarketCase))
     {
         S.bWritable = false;
@@ -1219,6 +1282,22 @@ bool FValeLife::ReviewFen(int32 Step)
     return Until(97,720) && W.Fen.Screen==Screen && W.Fen.Saved==Saved && !W.Fen.Cut && !W.Fen.Stake;
 }
 
+bool FValeLife::ReviewMillShift()
+{
+    if (!Session || !Session->bObserveMill || !Session->bWritable || !Session->Link.IsEmpty() ||
+        Session->bConnected || Session->Request) return false;
+    auto& S = *Session;
+    const auto& Tom = S.W.Locals[Weirfold::Miller];
+    if (Tom.Errand != int(Weirfold::Plan::Grind) || !Tom.Promised) return false;
+    const int Remaining = FSession::WorkTick(Tom.Due) - S.W.Second;
+    if (Remaining < 14 || !S.Save()) return false;
+    S.bWritable = S.bObserveMill = false;
+    S.W.Advance(Remaining - 14, S.Log());
+    S.Fraction = 0.;
+    S.Present(Current);
+    return S.W.Valid() && Current.People[Weirfold::Miller].SecondsLeft == 14.f;
+}
+
 bool FValeLife::ReviewUntil(int32 MinuteOfDay)
 {
     if (!Session || Session->bWritable || Session->bConnected || Session->Request ||
@@ -1267,6 +1346,53 @@ void FValeLife::Stop()
     if (Session->Request) Session->Request->CancelRequest();
     Session->Save();
     Session.Reset();
+}
+
+bool FValeLife::CanDiscussMill(int32 Index) const
+{
+    if (!Session || Index != Weirfold::Miller || !Current.People.IsValidIndex(Index)) return false;
+    const auto& S = *Session;
+    if (S.Link.IsEmpty()) return S.WorldId == TEXT("offline");
+    // An authority that drops out may still have the delivery queued.
+    // Never make a separate local promise in one of its worlds.
+    return S.bConnected && S.bReason && S.bProvider && S.bMiller && S.bPreset && S.bSupportsIntent;
+}
+
+bool FValeLife::DiscussMill(int32 Index, FString& OutLine)
+{
+    OutLine.Reset();
+    if (!CanDiscussMill(Index)) return false;
+    auto& S = *Session;
+    if (!S.Queue.IsEmpty() || !S.WatchId.IsEmpty())
+    {
+        OutLine = TEXT("Give me a moment to note that down.");
+        return false;
+    }
+    if (const char* Blocked = S.W.QuestionBlocked(Index, S.TestRain))
+    {
+        OutLine = UTF8_TO_TCHAR(Blocked);
+        return false;
+    }
+    if (!S.Link.IsEmpty())
+    {
+        OutLine = Greet(Index, SampleQuestion);
+        return !OutLine.IsEmpty();
+    }
+
+    // Keep the greeting and accepted proposal in one local checkpoint,
+    // just as the server validates a proposal against the actual meeting.
+    auto& W = S.W;
+    W.Greet(Index, S.Log(), S.TestRain);
+    const auto& Tom = W.Locals[Index];
+    const auto Choice = Weirfold::DiscussMill(W.Debris != 0, W.Closed != 0, W.MillStock, W.Flour,
+        Tom.LastHelp, W.Day(), Tom.Errand == int(Weirfold::Plan::Grind),
+        W.CanPromise(Index, Weirfold::Plan::Grind));
+    const bool bAccepted = W.Propose(Index, Choice.Action, Tom.MeetingId, S.Log());
+    OutLine = bAccepted ? FString(UTF8_TO_TCHAR(Choice.Words)).Replace(TEXT("{flour}"), *FString::FromInt(W.Flour))
+                        : FString(TEXT("Something's changed. Let me check the mill."));
+    S.Present(Current);
+    S.Save();
+    return bAccepted;
 }
 
 bool FValeLife::CanAsk() const
@@ -1319,8 +1445,10 @@ FString FValeLife::Greet(int32 Index, const FString& PlayerWords)
     {
         S.WatchId.Reset();
         S.Reply.Reset();
-        const bool bSend = CanAsk() ||
-            (S.bConnected && S.bReason && S.bProvider && S.bPreset && PlayerWords.IsEmpty());
+        const bool bSend = S.bMiller ?
+            (CanDiscussMill(Index) && PreviousCargo == S.W.Cargo &&
+             PlayerWords.Equals(SampleQuestion, ESearchCase::CaseSensitive)) :
+            (CanAsk() || (S.bConnected && S.bReason && S.bProvider && S.bPreset && PlayerWords.IsEmpty()));
         FString Intent;
         if (S.bSupportsIntent)
             Intent = PreviousCargo == S.W.Cargo ? TEXT("talk") : S.W.Cargo ? TEXT("take") : TEXT("leave");

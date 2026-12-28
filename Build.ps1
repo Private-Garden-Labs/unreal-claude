@@ -84,7 +84,7 @@ function Test-Package {
 }
 function Publish-Build {
     Test-Package
-    if (Get-Process -Name RuralAustralia -ErrorAction SilentlyContinue) { throw 'Close Rural Australia before publishing.' }
+    if (Get-Process -Name RuralAustralia -ErrorAction SilentlyContinue) { throw 'Close Aster Vale before publishing.' }
     foreach ($path in @("$root\Builds",$archive,$stage,$play)) { Assert-BuildDirectory $path }
     if (Test-Path -LiteralPath $backup) { throw "Backup already exists at $backup" }
     # Keep test screenshots, logs and any test-only overrides outside the published game.

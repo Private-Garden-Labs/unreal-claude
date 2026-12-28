@@ -132,6 +132,11 @@ _assemblies = {}
 
 
 def _assembly(name, writer, workshop):
+    if name=="mill":
+        from Hamlet import millfeed
+        moving=workshop.Writer(writer.refresh,folder="Millworks",existing_only=writer.existing_only)
+        moving.bake_all(millfeed.kit())
+        writer.written+=moving.written
     existing = _assemblies.get(name)
     if existing is not None and not writer.refresh and not writer.refresh_materials:
         paths = {key:workshop.mesh_path(key) for key,_ in existing.collision}

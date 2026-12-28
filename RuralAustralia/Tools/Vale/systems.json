@@ -1,5 +1,59 @@
 [
   {
+    "path": "Tools/Vale/Hamlet/millfeed.py",
+    "title": "Grain elevator and millstone",
+    "packages": ["/Game/Vale/Hamlet/Millworks","/Game/Vale/Hamlet/Meshes/SM_WF_Mill_Interior","/Game/Vale/Hamlet/Meshes/SM_WF_Bearings"],
+    "purpose": "Lay out the intake, leather belt, pulleys, tin buckets, lantern pinion and millstone in one building frame. Keep the flour bag on a separate spout.",
+    "controls": "Run Hamlet/test_millfeed.py for clearances and Hamlet/drive_study.py in Unreal for a read-only audit. -RefitMill rebuilds the machinery after backing up the kit.",
+    "example": "Use the intake socket to align a delivery without moving the visitor aisle. Inspect the rotating members in the Miller game test.",
+    "limits": "The kit is reversible across the river. Tom’s path, load height and approach are fitted to Threadmill."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeMillDrive.cpp",
+    "title": "River-powered work at Threadmill",
+    "packages": ["/Game/Vale/Hamlet/Millworks"],
+    "purpose": "Run the mill from the waterwheel and stop it during a blockage. Use one witnessed pour to load a finite batch of cups and drop grain into the hopper.",
+    "controls": "Run the Miller proof to check all 26 bucket transforms, count loaded and discharged cups and verify that the grain stream stops.",
+    "example": "Follow Tom from the loading platform to the feed hopper. Look above the stone as the upper pulley turns.",
+    "limits": "The drive represents the job visually. The simulation owns every quantity and transaction. The mechanism does not replay a missed animation on load."
+  },
+  {
+    "path": "Tools/Vale/Life/mill_visit.py",
+    "title": "Tom’s mill, from a promise to the flour bin",
+    "packages": ["/Game/Vale/Hamlet"],
+    "purpose": "Follow a real delivery through the on-screen conversation, physical work and a cold restart. Compare the game clock, the two answers and every restored state field.",
+    "controls": "Run .\\Vale.ps1 proof -Group Miller,MillServer -StopOnFailure. Add -Editor for development.",
+    "example": "Use the same native rule in the offline village and the optional miller authority. Move the decision to another trade by changing its observed facts, permissions and work sites.",
+    "limits": "The check starts in a disposable day-one world. It skips forward to observe the last seconds of real work, then separately replays a full game day of absence."
+  },
+  {
+    "path": "Tools/Vale/Life/answer_probe.py",
+    "title": "Riverbank conversation and reply verification",
+    "packages": ["/Game/Vale/Regions"],
+    "purpose": "Compare the displayed words in the game with an accepted proposal after reopening SQLite.",
+    "controls": "Run .\\Vale.ps1 proof -Group Reply for the fixed local fixture.",
+    "example": "Observe Nell's permitted survey and the waiting state, then compare the receipt with the single rendered reply.",
+    "limits": "Release tests never call a model. A separate opt-in check uses a fixed fictional question and a one-attempt budget."
+  },
+  {
+    "path": "Tools/Vale/Check-Review.ps1",
+    "title": "Check saved gameplay evidence",
+    "packages": ["/Game/Vale/Regions"],
+    "purpose": "Compare the proof against each launch, build ID, map and game log without starting Unreal. Report the first failing line.",
+    "controls": "Run .\\Vale.ps1 status -VerifyLogs after a proof. Use Check-Review.ps1 -Report with an older report or -Session with one captured game folder.",
+    "example": "Run test_review.ps1 to check stale logs, mixed builds, duplicate records and an assertion failure followed by a success marker.",
+    "limits": "Only recorded sessions are checked. Archived reports lack a completion flag. Check the package and player files separately at publication."
+  },
+  {
+    "path": "Tools/Vale/settlement.py",
+    "title": "Alderwick settlement layout",
+    "packages": ["/Game/Vale/Hamlet"],
+    "purpose": "Arrange dry plots on both sides of a lane and test the layout twice in a temporary world.",
+    "controls": "Use .\\Vale.ps1 plan or .\\Vale.ps1 study with a copy of alderwick.json.",
+    "example": "Combine the existing farm, barn, cottage, cabin, well and market kits without adding a mesh.",
+    "limits": "The study assumes a level site. Integrating a settlement into the player map also needs a terrain survey, paths, habitat exclusions and separate resident records."
+  },
+  {
     "path": "Tools/Vale/assemble.py",
     "title": "Region builder",
     "packages": [
@@ -918,7 +972,7 @@
       "/Game/Vale/Climate/M_Rain"
     ],
     "purpose": "Stop each nearby streak at the roof, slope or branch that blocks its path while leaving open rain visible through windows and along the streets.",
-    "controls": "A rolling grid stores heights along the falling direction. It refreshes near the eye first. The underwater check remains separate. -RoofAudit counts sheltered drops, local exposure, trace budget and CPU time.",
+    "controls": "A rolling grid combines static traces with measured roof pitches. Run Hamlet/roof_study.py for a read-only socket audit and the Market proof to count local drops at the mill and in its yard.",
     "example": "Compare the view through the mill doorway with daylight gaps at Greywash and an open crossing during a storm.",
     "limits": "The estimate samples static blocking surfaces at 96 cm intervals and favours shelter near edges. The water simulation handles individual surface impacts separately."
   }

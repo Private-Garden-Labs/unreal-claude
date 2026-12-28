@@ -9,6 +9,7 @@ param(
     [switch]$Preview,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$SeriesHome,
     [switch]$Study,
+    [switch]$HighBridge,
     [switch]$Native,
     [switch]$Audio,
     [switch]$Bounce
@@ -22,10 +23,10 @@ $null=[IO.Directory]::CreateDirectory($session)
 $log=Join-Path $session 'Game.log'
 $argv=@('-RenderOffscreen','-unattended','-nosplash','-nop4','-NoLoadingScreen','-NoLogTimes',
         '-stdout','-FullStdOutLogOutput',"-abslog=$log")
-if ($Test -match 'Vale(Social|Bridge|Fen)=') {
+if ($Test -match 'Vale(Social|Bridge|Fen|Miller)=') {
     if ($Test -notmatch '(^| )-ValeSeries=[1-9][0-9]{0,8}( |$)') { throw 'Set a positive isolated test series with -ValeSeries=<n>.' }
 } elseif ($Test -match 'ValeSeries=') {
-    throw 'ValeSeries must accompany a ValeSocial, ValeBridge or ValeFen test.'
+    throw 'ValeSeries requires a social, miller, bridge or fen check.'
 } else { $argv+=@("-ValeHour=$Hour","-ValeRain=$Rain") }
 if (!$Native) { $argv+=@('-windowed',"-ResX=$Width","-ResY=$Height","-ForceRes") }
 if ($Bounce) {
@@ -48,13 +49,20 @@ if ($Preview) {
         '-NoAssetRegistryCache','-ExecCmds=Agent.WaitForAsyncWork 900')+$argv
     $saved=Join-Path $userDir 'Saved'
 }
+$greywash=$Test -match '(^| )-Greywash( |$)'
+if ($HighBridge -and (!$greywash -or $Test -notmatch '(^| )-ValeHike( |$)')) {
+    throw 'The high bridge detour requires -ValeHike -Greywash.'
+}
+$route=$null
 if ($Test -match 'Vale(Paths|Hike)') {
-    $walks = if ($Test -match '(^| )-Greywash( |$)') { Join-Path $project 'Saved\Vale\Greywash.csv' }
-             else { Join-Path $project 'Saved\Vale\Walks.csv' }
+    $target=if ($greywash) { 'Greywash.csv' } else { 'Walks.csv' }
+    $route=if ($HighBridge) { 'GreywashHigh.csv' } else { $target }
+    $walks=Join-Path $project "Saved\Vale\$route"
     if (!(Test-Path -LiteralPath $walks)) { throw "Run walks.py to build $walks from the current survey." }
     $checks = Join-Path $saved 'ValeChecks'
     $null=[IO.Directory]::CreateDirectory($checks)
-    Copy-Item -LiteralPath $walks -Destination $checks
+    # The game reads a stable name. Every launch stages its own itinerary.
+    Copy-Item -LiteralPath $walks -Destination (Join-Path $checks $target)
 }
 $argv+=($Test -split '\s+')
 $begin=Get-Date
@@ -62,6 +70,7 @@ $run = [ordered]@{
     backend = if ($Preview) { 'Win64 Development' } else { 'Editor game' }
     build = if ($Preview) { (Get-Content -LiteralPath (Join-Path $root 'Builds\Preview\BuildId.txt') -Raw).Trim() } else { $null }
     started = $begin.ToUniversalTime().ToString('o')
+    route = $route
     native = $Native.IsPresent
     map = if ($Study) { 'L_LowWaterStudy' } else { 'L_AsterVale' }
     audio = $Audio.IsPresent -or $Bounce.IsPresent
@@ -132,6 +141,6 @@ if ($Bounce) {
     $want=if ($Test -match 'ValeWeather') { 9 } elseif ($Test -match 'ValeTour') { 8 } elseif ($Test -match 'ValeChamber') { 5 } elseif ($Test -match 'ValeFlock') { 2 } else { 1 }
     if ($clips.Count -ne $want) { throw "Expected $want fresh game mixes, got $($clips.Count). See $log" }
 }
-if ($Test -match 'Vale(Tour|Check|View|Profile|Aerial|Reaches|Scenery|Chamber|Social|Paths|Hike|Bicycle|Weather|Story|Heritage|Bridge|Fen|RiverCheck|Market|Drowned|Flock|Swifts|Shelter|Belfry|Workers)' -and !(Select-String -Path $log -SimpleMatch 'VALE_RUN PASS' -Quiet)) {
-    throw "Game test did not pass. See $log"
+if ($Test -match 'Vale(Tour|Check|View|Profile|Aerial|Reaches|Scenery|Chamber|Social|Paths|Hike|Bicycle|Weather|Story|Heritage|Bridge|Fen|RiverCheck|Market|Drowned|Flock|Swifts|Shelter|Belfry|Workers|AnswerCheck|Miller)') {
+    & "$PSScriptRoot\Check-Review.ps1" -Session $session
 }

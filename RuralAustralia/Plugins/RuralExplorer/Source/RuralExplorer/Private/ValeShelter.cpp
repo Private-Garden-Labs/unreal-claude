@@ -1,6 +1,45 @@
 #include "ValeShelter.h"
 
 #include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
+
+void FValeShelter::AddRoof(const UStaticMeshComponent& Kit)
+{
+    // The thin slate has no pawn collision. Three sockets in the roofer's
+    // frame describe each pitch including porches, rotated hoists and eaves.
+    if (!Kit.DoesSocketExist(TEXT("Vale_Eave00A"))) return;
+    for (int32 I=0;I<16;++I)
+    {
+        const FString Prefix=FString::Printf(TEXT("Vale_Eave%02d"),I);
+        const FName AName(*(Prefix+TEXT("A"))),BName(*(Prefix+TEXT("B"))),CName(*(Prefix+TEXT("C")));
+        if (!Kit.DoesSocketExist(AName) || !Kit.DoesSocketExist(BName) || !Kit.DoesSocketExist(CName)) break;
+        const FVector A=Kit.GetSocketLocation(AName);
+        const FVector U=Kit.GetSocketLocation(BName)-A,V=Kit.GetSocketLocation(CName)-A;
+        const FVector N=U.Cross(V);
+        const double Area2=N.SizeSquared();
+        if (Area2<1.) continue;
+        // Dual axes also work under reflected or nonuniform site scales.
+        Pitches.Add({A,N.GetSafeNormal(),V.Cross(N)/Area2,N.Cross(U)/Area2});
+    }
+}
+
+double FValeShelter::Roof(const FVector& Start,const FVector& End) const
+{
+    const FVector Ray=End-Start;
+    double Best=2.;
+    for (const auto& Panel : Pitches)
+    {
+        const double Speed=Ray.Dot(Panel.Normal);
+        if (FMath::Abs(Speed)<1.e-6) continue;
+        const FVector To=Panel.A-Start;
+        const double Fraction=To.Dot(Panel.Normal)/Speed;
+        if (Fraction<0. || Fraction>1. || Fraction>=Best) continue;
+        const FVector Offset=Ray*Fraction-To;
+        const double U=Offset.Dot(Panel.Down),V=Offset.Dot(Panel.Across);
+        if (U>=-1.e-5 && U<=1.00001 && V>=-1.e-5 && V<=1.00001) Best=Fraction;
+    }
+    return Best;
+}
 
 void FValeShelter::Begin(UWorld* World,const FVector& Eye,const FVector& Velocity,float Dt)
 {
@@ -45,8 +84,11 @@ void FValeShelter::Begin(UWorld* World,const FVector& Eye,const FVector& Velocit
         if (Hit.Address==At && Hit.Revision==Revision) continue;
         const FVector P(At.X*Step,At.Y*Step,Datum);
         FHitResult Contact;
-        const bool bHit=World->LineTraceSingleByChannel(Contact,P-Fall*SkyReachCm,P+Fall*1700.,ECC_Pawn,Query);
-        Hit={At,bHit?Contact.ImpactPoint.Z:Datum-1700.,Revision};
+        const FVector Start=P-Fall*SkyReachCm,End=P+Fall*1700.;
+        const bool bHit=World->LineTraceSingleByChannel(Contact,Start,End,ECC_Pawn,Query);
+        const double Slate=Roof(Start,End);
+        const double Height=bHit ? Contact.ImpactPoint.Z : End.Z;
+        Hit={At,Slate<=1. ? FMath::Max(Height,FMath::Lerp(Start.Z,End.Z,Slate)) : Height,Revision};
         if (++Cast>=64) break;
     }
 #if !UE_BUILD_SHIPPING

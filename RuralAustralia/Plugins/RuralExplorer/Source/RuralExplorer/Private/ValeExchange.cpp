@@ -75,6 +75,8 @@ void AValeWorld::UpdateExchange(float Dt)
     if (LastAccount==Book) return;
     LastAccount=MoveTemp(Book);
     if (Tally) ValeLedger::Write(*Tally.Get(),S);
+    for (const auto& Drive : Drives)
+        if (auto* Board=Drive.Readout()) ValeLedger::WriteMill(*Board,S);
     auto Show=[&](auto& Loads,int32 Stock)
     {
         for (int32 I=0;I<Loads.Num();++I)

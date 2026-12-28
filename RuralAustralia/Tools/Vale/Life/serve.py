@@ -100,6 +100,18 @@ class Local(HTTPServer):
         self.recent.append(now)
         return True
 
+    def capabilities(self):
+        """A preset link never authorizes typed words, even with -ValeAI."""
+        enabled = bool(self.authority.reasoner and self.authority.budget > 0)
+        flags = {"reasoning": enabled, "intent": True}
+        if enabled:
+            provider = self.authority.reasoner.provider
+            if getattr(provider, "preset", False):
+                flags["preset"] = True
+                if provider.name == "miller":
+                    flags["miller"] = True
+        return flags
+
     @contextmanager
     def link(self, saved, probe=False):
         """One short-lived local permission. Never distribute a live Saved directory."""
@@ -111,11 +123,10 @@ class Local(HTTPServer):
                 raise ValueError("A different world is using this Saved directory.")
         # Tell the local UI when it may offer a typed question. The game must
         # also opt in. This grants no extra HTTP permissions or budget.
-        reasoning = bool(not probe and self.authority.reasoner and self.authority.budget > 0)
-        preset = reasoning and getattr(self.authority.reasoner.provider, "preset", False)
+        flags = {"reasoning": False, "intent": True} if probe else self.capabilities()
         session = json.dumps({"version": self.authority.kernel.version, "world": self.authority.guid,
                               "port": self.server_port, "token": self.token, "probe": probe,
-                              "reasoning": reasoning, "intent": True, **({"preset": True} if preset else {})})
+                              **flags})
         with tempfile.NamedTemporaryFile(dir=saved, mode="w", delete=False, encoding="utf-8") as file:
             file.write(session)
         Path(file.name).replace(target)

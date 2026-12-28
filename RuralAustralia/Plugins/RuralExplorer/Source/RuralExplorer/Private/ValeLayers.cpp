@@ -15,12 +15,12 @@ enum ELayer
     CanopyShadows,CanopyRigid,Wind35,Wind18,Wind02,CanopyGI,Range150,Range300,Range500,
     NearRigid,Near300
 };
-const TCHAR* Names[]={TEXT("All"),TEXT("Horizon"),TEXT("GrassVerge"),TEXT("Spruce"),
+const TCHAR* ValeLayerNames[]={TEXT("All"),TEXT("Horizon"),TEXT("GrassVerge"),TEXT("Spruce"),
     TEXT("Broadleaf"),TEXT("Understorey"),TEXT("Chutes"),TEXT("Stones"),TEXT("Forbs"),
     TEXT("LowShadows"),TEXT("SpruceShadows"),TEXT("SpruceRange"),TEXT("GrassRange"),
     TEXT("CanopyShadows"),TEXT("CanopyRigid"),TEXT("Wind35"),TEXT("Wind18"),TEXT("Wind02"),
     TEXT("CanopyGI"),TEXT("Range150"),TEXT("Range300"),TEXT("Range500"),TEXT("NearRigid"),TEXT("Near300")};
-static_assert(UE_ARRAY_COUNT(Names)==Near300+1);
+static_assert(UE_ARRAY_COUNT(ValeLayerNames)==Near300+1);
 // Measure each effect in forward and reverse order, bracketed by references.
 constexpr ELayer Sequence[]={Control,Horizon,Sward,Evergreen,Canopy,Lower,Chutes,Control,
     Stones,Forbs,ShadowUnderstorey,ShadowConifer,ShortConifers,ShortSward,Control,
@@ -115,7 +115,7 @@ void FValeLayerComparison::Select(int32 Step)
 }
 
 int32 FValeLayerComparison::Size() const { return UE_ARRAY_COUNT(Sequence); }
-const TCHAR* FValeLayerComparison::Label(int32 Step) const { return Names[bBoughs?Boughs[Step]:Sequence[Step]]; }
+const TCHAR* FValeLayerComparison::Label(int32 Step) const { return ValeLayerNames[bBoughs?Boughs[Step]:Sequence[Step]]; }
 
 void FValeLayerComparison::Finish()
 {

@@ -18,7 +18,9 @@ bool AValeWorld::Ask(int32 Index, const FString& Words)
 {
     if (Index != TalkPartner || Index != Nearby() || !State().People.IsValidIndex(Index)) return false;
     FString Line;
-    const bool bSent = Life.Ask(Index, Words, Line);
+    const bool bSent = CanDiscussMill(Index) &&
+        Words.Equals(FValeLife::SampleQuestion, ESearchCase::CaseSensitive) ?
+        Life.DiscussMill(Index, Line) : Life.Ask(Index, Words, Line);
     if (!Line.IsEmpty())
     {
         Reply = State().People[Index].Name + TEXT("    ") + Line;
@@ -257,6 +259,7 @@ public:
         const auto& Who = Local->State().People[Index];
         const FString Details = Who.Job.ToUpper() + TEXT("    ·    ") + Who.Home.ToUpper();
         bHosted = Local->CanAsk();
+        bMill = Local->CanDiscussMill(Index);
 #if !UE_BUILD_SHIPPING
         bPresetReview = FParse::Param(FCommandLine::Get(),TEXT("ValeAnswerCheck"));
 #endif
@@ -342,6 +345,8 @@ public:
         }
         // While editing, even number keys, WASD and text shortcuts belong to the editor.
         if (bTyping) return FReply::Unhandled();
+        if (bMill && (Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom))
+            return Event.IsRepeat() ? FReply::Handled() : AskMill();
         const bool Up = Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Gamepad_DPad_Up;
         const bool Down = Key == EKeys::Down || Key == EKeys::S || Key == EKeys::Gamepad_DPad_Down;
         constexpr int32 Count = UE_ARRAY_COUNT(Topics);
@@ -367,9 +372,10 @@ public:
             Leave();
             return;
         }
-        if (bHosted != Valley->CanAsk())
+        if (bHosted != Valley->CanAsk() || bMill != Valley->CanDiscussMill(Index))
         {
             bHosted = Valley->CanAsk();
+            bMill = Valley->CanDiscussMill(Index);
             Mode();
         }
         const auto& State = Valley->State();
@@ -383,7 +389,7 @@ public:
             // when no second line arrives or the visitor loses the link.
             if (!Greeting.IsEmpty() && !State.bAwaitingReply)
             {
-                if (!bHosted || Greeting.Equals(Line->GetText().ToString(), ESearchCase::CaseSensitive))
+                if ((!bHosted && !bMill) || Greeting.Equals(Line->GetText().ToString(), ESearchCase::CaseSensitive))
                     FollowUpHint->SetVisibility(EVisibility::Visible);
                 Greeting.Reset();
             }
@@ -396,6 +402,22 @@ public:
     }
 
 #if !UE_BUILD_SHIPPING
+    bool VerifyMill(bool bSend, FString& OutLine)
+    {
+        if (!bMill || bHosted || Input || !Line || !Valley.IsValid() ||
+            !Valley->CanDiscussMill(Index) || Index != Valley->Nearby()) return false;
+        if (bSend)
+        {
+            if (bFollowReply || Valley->State().bAwaitingReply) return false;
+            OnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0));
+        }
+        OutLine = Line->GetText().ToString();
+        return bFollowReply && !OutLine.IsEmpty() && (bSend ||
+            (Line->GetCachedGeometry().GetLocalSize().X > 1. &&
+             Valley->Notice().Equals(Valley->State().People[Index].Name + TEXT("    ") + OutLine,
+                                     ESearchCase::CaseSensitive)));
+    }
+
     bool VerifyAnswer(bool bSend, FString& OutLine)
     {
         if (!bPresetReview || !bHosted || !Input || !Line || !Valley.IsValid() ||
@@ -490,6 +512,7 @@ private:
     float Age = 0;
     double NextCheck = 0;
     bool bHosted = false;
+    bool bMill = false;
     bool bFollowReply = false;
     bool bPresetReview = false;
 
@@ -536,13 +559,68 @@ private:
             ];
     }
 
+    FReply AskMill()
+    {
+        if (!Valley.IsValid() || !Valley->CanDiscussMill(Index) || Valley->State().bAwaitingReply)
+            return FReply::Handled();
+        const bool bSent = Valley->Ask(Index, FValeLife::SampleQuestion);
+        bFollowReply = true;
+        FollowUpHint->SetVisibility(EVisibility::Collapsed);
+        ReadReply();
+        Greeting = bSent && Valley->State().bAwaitingReply ? Line->GetText().ToString() : FString();
+        return FReply::Handled();
+    }
+
+    TSharedRef<SWidget> MillQuestion()
+    {
+        return SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+            [
+                SNew(STextBlock).Font(Font(14)).ColorAndOpacity(Sage).WrapTextAt(468)
+                .Text_Lambda([this]
+                {
+                    if (!Valley.IsValid()) return FText::GetEmpty();
+                    const auto& S = Valley->State();
+                    if (S.bAwaitingReply) return FText::FromString(TEXT("Tom is weighing up the day's work…"));
+                    if (S.bMeetingQueued) return FText::FromString(TEXT("Tom is noting the delivery."));
+                    if (S.bCarryingGrain) return FText::FromString(TEXT("Close with Esc, then press E to leave Iona's sack first."));
+                    if (S.MillDueMinute != INDEX_NONE)
+                        return FText::FromString(FString::Printf(TEXT("One sack on the stones    ·    Due by %02d:%02d"),
+                            S.MillDueMinute / 60, S.MillDueMinute % 60));
+                    if (bFollowReply || S.bFeedChoked || S.bFordClosed || !S.MillStock)
+                        return FText::FromString(FString::Printf(TEXT("In store    ·    %d %s of grain    ·    %d %s of flour"),
+                            S.MillStock, S.MillStock == 1 ? TEXT("sack") : TEXT("sacks"),
+                            S.Flour, S.Flour == 1 ? TEXT("measure") : TEXT("measures")));
+                    return FText::FromString(TEXT("Tom may put a sack on the stones if you ask."));
+                })
+            ]
+            + SVerticalBox::Slot().AutoHeight()
+            [
+                SNew(SButton).ButtonStyle(FlatButton()).IsFocusable(false).ContentPadding(0)
+                .IsEnabled_Lambda([this]{ return Valley.IsValid() && !Valley->State().bAwaitingReply &&
+                    !Valley->State().bMeetingQueued; })
+                .OnClicked(this, &SConversation::AskMill)
+                [
+                    SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Wash).Padding(12, 11)
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                        [ Label(TEXT("What are your plans for the mill?"), 16, Linen) ]
+                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                        [ Label(TEXT("ENTER"), 12, Straw, "Bold") ]
+                    ]
+                ]
+            ];
+    }
+
     void Mode()
     {
         if (!bHosted)
         {
             const bool bWasTyping = Input && Input->HasKeyboardFocus();
             Input.Reset();
-            Options->SetContent(Label(TEXT("Choose a topic with 1–4 or the arrow keys."), 14, Sage));
+            if (bMill) Options->SetContent(MillQuestion());
+            else Options->SetContent(Label(TEXT("Choose a topic with 1–4 or the arrow keys."), 14, Sage));
             if (bWasTyping) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
             return;
         }
@@ -621,6 +699,11 @@ private:
 };
 
 #if !UE_BUILD_SHIPPING
+bool MillForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine)
+{
+    return Active && StaticCastSharedPtr<SConversation>(Active)->VerifyMill(bSend,OutLine);
+}
+
 bool AnswerForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine)
 {
     return Active && StaticCastSharedPtr<SConversation>(Active)->VerifyAnswer(bSend,OutLine);

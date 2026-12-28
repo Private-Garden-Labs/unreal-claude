@@ -153,6 +153,35 @@ namespace
         assert(Drawing(P)[int(Part::Lamps)]!=Funded[int(Part::Lamps)]);
     }
 
+    void CheckMill()
+    {
+        for (int Sacks=0;Sacks<=24;++Sacks)
+        for (int Flour=0;Flour<=48;++Flour)
+        {
+            Pieces Bounds;
+            DrawMill(Sacks,Flour,[&](const Mark& M)
+            {
+                assert(M.Depth>5.76 && M.Depth<6.);
+                assert(Cross(M.A,M.B,M.C)>0. && Cross(M.A,M.C,M.D)>0.);
+                auto& Box=Bounds[int(M.Field)];
+                ++Box.Pieces;
+                for (auto P:{M.A,M.B,M.C,M.D})
+                {
+                    assert(std::abs(P.X)<20.7 && std::abs(P.Y)<13.7);
+                    Box.Include(P);
+                }
+            });
+            for (Part Key:{Part::Mill,Part::MillCount,Part::Flour,Part::FlourCount,Part::Ornament})
+            {
+                const auto& Box=Bounds[int(Key)];
+                assert(Box.Pieces>=2);
+                for (int I=0;I<int(Key);++I)
+                    if (Bounds[I].Pieces) assert(Box.Clearance(Bounds[I])>1.);
+            }
+        }
+        std::puts("Mill slate PASS. 1225 stock combinations.");
+    }
+
     void Glyphs()
     {
         for (const char C : std::string("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 /-"))
@@ -188,6 +217,7 @@ int main()
     using namespace ValeLedger::Hand;
     const auto Start=std::chrono::steady_clock::now();
     Glyphs();
+    CheckMill();
     Changes();
     Weirfold::World W;
     Capture("Opening",Live(W));

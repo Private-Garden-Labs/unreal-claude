@@ -31,6 +31,11 @@ public:
     bool TurnToVisitor(const FVector& Eye, bool bEngaged, float Dt);
     FVector DockGoal() const;
     FVector DockFacing() const;
+    FVector GrainTarget() const { return DockGoal()+FVector(1.71,-80.24,66.55); }
+    bool Feeding() const
+    {
+        return bTransferred && Stage==EStage::Tip && StageTime>=1.46f && StageTime<2.27f;
+    }
     void Act(const FValeState& State, float Dt, double Distance, const FVector& Eye,
              bool bSettled, bool bWalking, bool bTrading, bool bSpeaking,
              bool bEngaged, bool bInRoom, const FHitResult* Foot);
@@ -44,7 +49,7 @@ public:
     bool HandledLoad() const { return bTransferred; }
     bool Offered() const;
     bool Collected() const { return bLifted; }
-    bool Pouring() const { return Stage==EStage::Tip && StageTime>=1.69f && StageTime<2.22f; }
+    bool Pouring() const { return Stage==EStage::Tip && StageTime>=1.72f && StageTime<2.21f; }
     bool CheckPour(double& Error,double& Angle) const;
     int32 Steps() const { return StepCount; }
 #endif

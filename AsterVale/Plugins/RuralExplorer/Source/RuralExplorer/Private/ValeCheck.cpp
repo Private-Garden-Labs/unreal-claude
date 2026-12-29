@@ -37,6 +37,7 @@
 namespace Explorer
 {
     bool ClickMapForCheck(TSharedPtr<SWidget> Panel,int32 Key);
+    bool ChangeDetailForCheck(TSharedPtr<SWidget> Panel);
     bool ZoomMapForCheck(TSharedPtr<SWidget> Panel);
     namespace Conversation
     {
@@ -1253,7 +1254,30 @@ void UExplorerViewport::CheckVale(float DeltaSeconds,APlayerController* PC)
         PC->ConsoleCommand(TEXT("Shot SHOWUI"),true);
         Sample=0;
         break;
-    case 8: Assert(!bFirstPerson && PausePanel.IsValid(),TEXT("PausedCamera")); Tap(EKeys::Escape); break;
+    case 8:
+#if PLATFORM_MAC
+    {
+        // Change the quality through the menu, look at it, then change it back.
+        auto Pages=[]{ return IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.MaxPhysicalPages"))->GetInt(); };
+        if (Sample==0)
+        {
+            Assert(!bFirstPerson && PausePanel.IsValid(),TEXT("PausedCamera"));
+            Assert(Detail()==1,TEXT("QualityDefault"));
+            Assert(Explorer::ChangeDetailForCheck(PausePanel) && Detail()==0 && Pages()==2048,TEXT("QualityBalanced"));
+            Sample=1; Elapsed=0.; return;
+        }
+        if (Sample==1)
+        {
+            Capture(TEXT("Vale_Settings"),true);
+            Sample=2; Elapsed=0.; return;
+        }
+        Assert(Explorer::ChangeDetailForCheck(PausePanel) && Detail()==1 && Pages()==4096,TEXT("QualityHigh"));
+        Sample=0;
+        Tap(EKeys::Escape); break;
+    }
+#else
+        Assert(!bFirstPerson && PausePanel.IsValid(),TEXT("PausedCamera")); Tap(EKeys::Escape); break;
+#endif
     case 9: Assert(!UGameplayStatics::IsGamePaused(this),TEXT("Resume")); ExplorerMap(1); break;
     case 10: Key(EKeys::SpaceBar); break;
     case 11: Assert(Motion->IsFalling() && Person->GetVelocity().Z>0,TEXT("Jump")); Key(EKeys::SpaceBar,IE_Released); break;

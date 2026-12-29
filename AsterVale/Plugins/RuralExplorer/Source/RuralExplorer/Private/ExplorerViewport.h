@@ -35,9 +35,11 @@ public:
     UFUNCTION(Exec) void ExplorerCharacter(int32 Index);
     UFUNCTION(Exec) void ExplorerLimit(int32 Frames);
     UFUNCTION(Exec) void ExplorerCounter(int32 Enabled);
+    UFUNCTION(Exec) void ExplorerDetail(int32 Choice);
 
     int32 CharacterIndex() const { return SelectedCharacter; }
     int32 FrameLimit() const;
+    int32 Detail() const;
     bool ShowCounter() const { return bShowCounter; }
     FText CounterText() const { return LatestFPS; }
     FVector EyePosition(const ACharacter* Character, const FRotator& Look) const;
@@ -110,6 +112,9 @@ private:
     TArray<TWeakObjectPtr<class UPrimitiveComponent>> HiddenParts;
     TWeakObjectPtr<AActor> Avatar;
     TWeakObjectPtr<APawn> PlayerPawn;
+#if PLATFORM_MAC
+    TOptional<uint64> FirstMotion;
+#endif
     bool bFirstPerson = false;
     bool bReady = false;
     bool bHasDLSS = false;

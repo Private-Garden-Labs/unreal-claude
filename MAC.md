@@ -1,6 +1,6 @@
 # Aster Vale for Apple Silicon
 
-This is a source port for Unreal Engine 5.9. The Mac build and GPU tests still need to run on macOS. The Windows package and build script are separate.
+This is a source port for Unreal Engine 5.9. It builds and passes its gameplay checks on an M5 Pro with macOS 27.2.1 and Xcode 27.3. The Windows package and build script are separate.
 
 ## Transfer a local revision
 
@@ -37,12 +37,15 @@ The script packages a local Development build and prints the path to `AsterVale.
 
 ## Rendering
 
-On a fresh profile the game starts borderless at desktop resolution with a 60 FPS limit. The Mac menu has two controls.
+On a fresh profile the game starts borderless at desktop resolution with a 60 FPS limit. The Mac graphics menu has three controls of its own.
 
 - **Upscaler** chooses Unreal TSR (F6) or MetalFX Temporal (F7). Use Fn with the function keys if macOS maps them to system controls. MetalFX is preferred on supported devices. Unsupported devices use TSR. If the scaler fails, the game switches to TSR for the session and logs a warning.
-- **Render scale** offers 50%, 58% or 67% for either method. The default 67% uses two thirds of each output dimension, about 2560×1440 at 4K. These settings are starting points. Frame rate and image quality have not been measured on the M5 Pro.
+- **Render scale** offers 50%, 58% or 67% for either method. The default 67% uses two thirds of each output dimension, about 2560×1440 at 4K.
+- **Visual quality** is High by default. Balanced lowers global illumination, reflections and shadows by one Unreal quality level. Most of the picture stays the same, but trees in the shade look darker.
 
-The game stores `MacUpscaler` and `MacScaleIndex` in the Mac profile's `[RuralExplorer]` section. Windows keeps its own DLSS choices. To recover from a MetalFX launch problem, run `open -n "/path/to/AsterVale.app" --args -RuralTSR` and select TSR in the menu to save the preference.
+On an M5 Pro at 1728×1084 with MetalFX at 67%, the eight-stop profile averaged 31 FPS on High and 45 FPS on Balanced. Balanced averaged 39 FPS in a run while other apps were in use.
+
+The game stores `MacUpscaler` and `MacScaleIndex` in the Mac profile's `[RuralExplorer]` section. Visual quality uses Unreal's own `[ScalabilityGroups]` in the same file. Windows keeps its own DLSS choices. To recover from a MetalFX launch problem, run `open -n "/path/to/AsterVale.app" --args -RuralTSR` and select TSR in the menu to save the preference.
 
 ## Checks on the Mac
 
@@ -52,8 +55,8 @@ The game stores `MacUpscaler` and `MacScaleIndex` in the Mac profile's `[RuralEx
 bash Build-Mac.sh --test "/path/to/AsterVale.app"
 ```
 
-Inspect the logs under `TestSaved` or the printed test directory. For a visual comparison, follow the same route through foliage with F6 and F7 at the same scale. Look for trails around the avatar, shimmering leaves and brightness changes. Check the menu, change resolution and scale, switch views, then relaunch to verify saved preferences. The menu FPS counter can help compare the two modes with the cap unlocked. Restore the desired cap afterward.
+Inspect the logs under `TestSaved` or the printed test directory. The packaged app runs in the macOS App Sandbox and can only write to its own container, so test saves and screenshots go to a separate `ValeTest` folder under `~/Library/Containers/com.YourCompany.AsterVale/Data/tmp`. The script prints the path. Leave the keyboard and mouse alone while the checks run, since a stray key press or mouse movement fails them. For a visual comparison, follow the same route through foliage with F6 and F7 at the same scale. Look for trails around the avatar, shimmering leaves and brightness changes. Check the menu, change resolution and scale, switch views, then relaunch to verify saved preferences. The menu FPS counter can help compare the two modes with the cap unlocked. Restore the desired cap afterward.
 
 The map is `/Game/Vale/Regions/L_AsterVale`. The content includes the baked PCG Biome tiles, the Electric Dreams derivatives and the Epic Water actors. Offline play uses the native life simulation. The optional local server sources live under `AsterVale/Tools/Vale/Life`. The transfer excludes credentials, saved games, NVIDIA plugins and engine caches.
 
-The project inherits both Metal SM5 and SM6 from UE 5.9. Epic lists software Lumen and TSR for M1 and later. Nanite and virtual shadow maps have beta support on M2 and later in the [Mac requirements](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine). Compare canopies and trunk collision on the actual device, especially the Nanite assemblies and masked virtual textures. Check water depth, the four swim transitions and the frame cap. Collect a separate `-ValeTour` log to cover all eight spawn points. No Mac performance or rendering parity is inferred from Windows measurements.
+The Mac build cooks Metal SM6 only, like Windows. `Config/Mac/MacEngine.ini` removes SM5. The landscape material exceeds its 16-sampler limit, and `MI_HornbeamLeaves` stops an SM5 cook with a missing `FAnisotropyPS`. Epic lists software Lumen and TSR for M1 and later. Nanite and virtual shadow maps have beta support on M2 and later in the [Mac requirements](https://dev.epicgames.com/documentation/en-us/unreal-engine/macos-development-requirements-for-unreal-engine). Compare canopies and trunk collision on the actual device, especially the Nanite assemblies and masked virtual textures. Check water depth, the four swim transitions and the frame cap. Collect a separate `-ValeTour` log to cover all eight spawn points. No Mac performance or rendering parity is inferred from Windows measurements.

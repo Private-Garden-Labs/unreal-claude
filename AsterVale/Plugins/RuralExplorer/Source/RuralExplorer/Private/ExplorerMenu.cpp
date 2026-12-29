@@ -17,7 +17,7 @@ namespace ValeUI
 {
 enum class EPage { Pause, Settings, ConfirmQuit, Atlas };
 enum class ETab { Graphics, Display, Exploration, Audio, Controls, Count };
-enum class EField { Upscaler, RenderScale, Cap, Counter, DisplayMode, Resolution, Camera, Character, MiniMap, Size, Volume };
+enum class EField { Upscaler, RenderScale, Detail, Cap, Counter, DisplayMode, Resolution, Camera, Character, MiniMap, Size, Volume };
 
 struct FOption
 {
@@ -168,6 +168,7 @@ static TArray<FOption> OptionsFor(ETab Tab)
 #if PLATFORM_MAC
             {EField::Upscaler, TEXT("Upscaling"), TEXT("F6   TSR        F7   MetalFX Temporal")},
             {EField::RenderScale, TEXT("Render scale"), TEXT("Higher values draw more detail at a higher GPU cost.")},
+            {EField::Detail, TEXT("Visual quality"), TEXT("Balanced runs faster. Trees in the shade look darker.")},
 #else
             {EField::Upscaler, TEXT("NVIDIA DLSS"), TEXT("F6   Balanced        F7   Quality        F8   DLAA")},
 #endif
@@ -193,6 +194,11 @@ static TArray<FOption> OptionsFor(ETab Tab)
     }
 }
 
+#if PLATFORM_MAC
+static constexpr float FieldsHeight = 421.f; // Graphics has a fifth row.
+#else
+static constexpr float FieldsHeight = 353.f;
+#endif
 static constexpr int32 Limits[] = {30, 60, 120, 0};
 static constexpr float MapScales[] = {.8f, 1.f, 1.25f};
 static int32 MapScaleIndex(float Scale) { return Scale < .9f ? 0 : Scale > 1.1f ? 2 : 1; }
@@ -238,6 +244,7 @@ static FString ValueFor(const UExplorerViewport& Owner, EField Field)
         return Owner.HasDLSS() ? Quality[FMath::Clamp(Owner.Mode(), 0, 4)] : TEXT("Unavailable");
     }
 #endif
+    case EField::Detail: return Owner.Detail() ? TEXT("High") : TEXT("Balanced");
     case EField::Cap: return Owner.FrameLimit() ? FString::Printf(TEXT("%d FPS"), Owner.FrameLimit()) : FString(TEXT("Unlocked"));
     case EField::Counter: return Owner.ShowCounter() ? TEXT("On") : TEXT("Off");
     case EField::DisplayMode: return Modes[FMath::Clamp(Owner.Display(), 0, 2)];
@@ -266,6 +273,7 @@ static void Change(UExplorerViewport& Owner, EField Field, int32 Direction)
 #else
     case EField::Upscaler: Owner.ExplorerDLSS(Wrap(Owner.Mode(), Direction, 5)); break;
 #endif
+    case EField::Detail: Owner.ExplorerDetail(1 - Owner.Detail()); break;
     case EField::Cap:
     {
         const int32 Current = Owner.FrameLimit();
@@ -399,6 +407,16 @@ public:
         return bValid;
     }
     bool ClickForCheck(int32 Key) { return Atlas && Atlas->ClickForCheck(Key); }
+    bool DetailForCheck()
+    {
+        Tab = ETab::Graphics;
+        Show(EPage::Settings);
+        const int32 Row = Options.IndexOfByPredicate([](const FOption& Entry){ return Entry.Field == EField::Detail; });
+        if (Row == INDEX_NONE) return false;
+        Selected = Row;
+        Activate(Row);
+        return true;
+    }
 #endif
 private:
     TWeakObjectPtr<UExplorerViewport> Client;
@@ -729,7 +747,7 @@ private:
                 + SVerticalBox::Slot().AutoHeight().Padding(0,33,0,0)[ Tabs ]
                 + SVerticalBox::Slot().AutoHeight()[ Divider() ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,25,0,0)
-                [ SNew(SBox).HeightOverride(353)[ Fields ] ]
+                [ SNew(SBox).HeightOverride(FieldsHeight)[ Fields ] ]
                 + SVerticalBox::Slot().AutoHeight()[ Divider() ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
                 [
@@ -823,6 +841,10 @@ bool ZoomMapForCheck(TSharedPtr<SWidget> Panel)
 bool ClickMapForCheck(TSharedPtr<SWidget> Panel, int32 Key)
 {
     return Panel && StaticCastSharedPtr<ValeUI::SExplorerMenu>(Panel)->ClickForCheck(Key);
+}
+bool ChangeDetailForCheck(TSharedPtr<SWidget> Panel)
+{
+    return Panel && StaticCastSharedPtr<ValeUI::SExplorerMenu>(Panel)->DetailForCheck();
 }
 #endif
 

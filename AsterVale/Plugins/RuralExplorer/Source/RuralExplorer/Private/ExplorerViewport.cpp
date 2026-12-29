@@ -18,6 +18,7 @@
 #include "RuralMetalFX.h"
 #endif
 #include "Engine/Engine.h"
+#include "Scalability.h"
 
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -313,6 +314,30 @@ void UExplorerViewport::ExplorerLimit(int32 Frames)
     UE_LOG(LogExplorer, Display, TEXT("Frame limit %d, engine %.1f"), Frames, GEngine->GetMaxFPS());
 }
 
+int32 UExplorerViewport::Detail() const
+{
+    const auto Levels = Scalability::GetQualityLevels();
+    return FMath::Min3(Levels.GlobalIlluminationQuality, Levels.ReflectionQuality, Levels.ShadowQuality) >= 3 ? 1 : 0;
+}
+
+void UExplorerViewport::ExplorerDetail(int32 Choice)
+{
+    if (Choice != 0 && Choice != 1) return;
+    // These three groups cost the most GPU time. Leave the others alone.
+    const int32 Level = Choice ? 3 : 2;
+    auto* Settings = GEngine->GetGameUserSettings();
+    Settings->SetGlobalIlluminationQuality(Level);
+    Settings->SetReflectionQuality(Level);
+    Settings->SetShadowQuality(Level);
+    auto Levels = Scalability::GetQualityLevels();
+    Levels.SetGlobalIlluminationQuality(Level);
+    Levels.SetReflectionQuality(Level);
+    Levels.SetShadowQuality(Level);
+    Scalability::SetQualityLevels(Levels);
+    Settings->SaveSettings();
+    UE_LOG(LogExplorer, Display, TEXT("Visual quality %d, level %d"), Detail(), Level);
+}
+
 void UExplorerViewport::ExplorerCounter(int32 Enabled)
 {
     bShowCounter = Enabled != 0;
@@ -491,6 +516,15 @@ FText UExplorerViewport::StationHint() const
 
 bool UExplorerViewport::InputAxis(const FInputKeyEventArgs& Args)
 {
+#if PLATFORM_MAC
+    // The engine's Mac cursor starts at (0,0). Its first captured movement is the
+    // pointer's distance from the screen corner, which turns the camera to the ground.
+    if(Args.Key==EKeys::MouseX || Args.Key==EKeys::MouseY)
+    {
+        if(!FirstMotion.IsSet())FirstMotion=GFrameCounter;
+        if(FirstMotion.GetValue()==GFrameCounter)return true;
+    }
+#endif
     if(Feedback && Args.Key.IsGamepadKey() && FMath::Abs(Args.AmountDepressed)>.22f)Feedback->NewDevice(true);
     return Super::InputAxis(Args);
 }

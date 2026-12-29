@@ -28,6 +28,7 @@ python3 -B AsterVale/Tools/Vale/Life/miller.py
 (cd AsterVale/Tools/Vale/Life && python3 -B -m unittest discover -p 'test_*.py')
 ```
 
-Run `build_kernel.py` before the miller check and the Life tests. Packaged
-gameplay, `study` and `proof` checks need the Windows machine. Report them as
-untested when working on a Mac.
+Run `build_kernel.py` before the miller check and the Life tests. Test
+packaged gameplay with `bash Build-Mac.sh --test /path/to/AsterVale.app`. It
+opens the game full screen three times. The `study` and `proof` checks need the
+Windows machine. Report them as untested when working on a Mac.

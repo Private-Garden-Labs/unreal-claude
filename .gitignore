@@ -17,6 +17,7 @@ DerivedDataCache/
 Intermediate/
 Saved/
 /AsterVale/Build/*/FileOpenOrder/
+/AsterVale/Build/Mac/
 *.pak
 *.ucas
 *.utoc

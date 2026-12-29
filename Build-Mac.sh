@@ -18,17 +18,27 @@ esac
 cd "$root"
 
 smoke_test() {
-    local app="$1" out="$2" mode log bin
+    local app="$1" out="$2" mode log bin saves rights
     bin="$app/Contents/MacOS/AsterVale"
     [[ -x "$bin" ]] || die "Cannot find the game executable in $app."
     mkdir -p "$out"
+    # A sandboxed app can only write inside its own container. Keep the test
+    # saves there, apart from the player's, and capture the log from stdout.
+    saves="$out"
+    rights="$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)"
+    if [[ "$rights" == *'com.apple.security.app-sandbox</key><true/>'* ]]; then
+        saves="$HOME/Library/Containers/$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")/Data/tmp/ValeTest-$(date +%Y%m%d-%H%M%S)-$$"
+    fi
     for mode in RuralTSR RuralNoMetalFX RuralMetalFX; do
         log="$out/$mode.log"
-        mkdir -p "$out/$mode"
+        [[ "$saves" != "$out" ]] || mkdir -p "$out/$mode"
         (cd "$(dirname "$bin")" && "$bin" "-$mode" -unattended -nosound -ValeCheck -ValeHour=8.33 -ValeRain=0 \
-            "-UserDir=$out/$mode" "-abslog=$log" "-ExecCmds=t.MaxFPS,r.AntiAliasingMethod,r.ScreenPercentage")
+            -stdout -FullStdOutLogOutput "-UserDir=$saves/$mode" \
+            "-ExecCmds=t.MaxFPS,r.AntiAliasingMethod,r.ScreenPercentage") > "$log" 2>&1 ||
+            die "The game exited with an error. See $log"
         grep -q 'VALE_RUN PASS' "$log" && grep -q 'VALE_CHECK Animation PASS' "$log" &&
             grep -q 'VALE_CHECK PausedCamera PASS' "$log" &&
+            grep -q 'VALE_CHECK QualityHigh PASS' "$log" &&
             grep -q 'VALE_CHECK Resume PASS' "$log" && grep -q 'VALE_CHECK PickStop PASS' "$log" &&
             [[ "$(grep -c 'VALE_CHECK Gait PASS' "$log")" -eq 3 ]] &&
             ! grep -Eq 'VALE_(CHECK|GROUND) .* FAIL' "$log" ||
@@ -44,7 +54,7 @@ smoke_test() {
         fi
         grep -E 'LogRuralMetalFX:|t.MaxFPS =|r.ScreenPercentage =|VALE_(GAIT|RUN|GROUND)' "$log"
     done
-    printf 'All three checks passed. Logs and test saves are in %s\n' "$out"
+    printf 'All three checks passed. Logs are in %s\nTest saves are in %s\n' "$out" "$saves"
 }
 
 if [[ "$action" == --test ]]; then

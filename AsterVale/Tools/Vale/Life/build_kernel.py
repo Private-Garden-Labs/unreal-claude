@@ -11,11 +11,13 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parents[2]
 SAVED = PROJECT / "Saved" / "ValeLife"
 HEADER = PROJECT / "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLife.Model.h"
+VILLAGE = HEADER.with_name("ValeVillage.Model.h")
 BRIDGE = ROOT / "bridge.cpp"
 
 
 def library_path():
-    fingerprint = hashlib.sha256(HEADER.read_bytes() + BRIDGE.read_bytes()).hexdigest()[:16]
+    sources = b"".join(path.read_bytes() for path in (HEADER, VILLAGE, BRIDGE))
+    fingerprint = hashlib.sha256(sources).hexdigest()[:16]
     suffix = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
     return SAVED / f"weirfold-{platform.machine()}-{fingerprint}{suffix}"
 

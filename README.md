@@ -46,6 +46,14 @@ A new world opens at 08:20 on a spring morning. Press **3** for Greenbank. Visit
 
 Ask Nell what the river is doing. The first afternoon storm raises the river and interrupts the low crossing. Watch the barrier, waterwheel, stores and Bell Bridge. Residents can fund and install lights there even if you leave them to it.
 
+Four neighbours keep their own hours. Wren tends the ewes above the village, Osric fishes the Mere, Maud bakes at the Corn Exchange and Corin makes barrels at the Salt Loft. They come to the square at midday, run for the market roof when it rains and go home at dusk, when their windows light and chimneys start to smoke. Press **E** to greet anyone and **T** to talk. Stand near two people and you can overhear them.
+
+## Let Claude and Codex speak for them
+
+If you use Claude Code or the Codex command line tool, the residents can answer in their own words. Sign in to either tool once. Then run `bash Play-Mac.sh` on a Mac or `.\Play-Minds.ps1` on Windows instead of opening the game directly. Press **T** beside somebody, then **Tab**, and type anything. They answer as themselves in about three to seven seconds, remember what you said and pass news on to each other. Ask a neighbour to wait, walk with you, meet you in the square or go home, and they may agree.
+
+Your words go to Claude or Codex under your own login and count towards your own usage, up to 160 replies a day. Nothing is sent in the ordinary game. `bash Play-Mac.sh --check` shows which tools are ready, and `--forget` clears the residents' memories of you. This mode has its own copy of the village, so your usual save stays as it is.
+
 The simulation follows the saved clock and accounts for time away when you return. The local world lives in `Play/AsterVale/Saved/SaveGames`. Keep that directory with its backup files. Default play needs no external model or account. The [resident and server guide](AsterVale/Tools/Vale/Life/README.md) explains the optional local authority and how to opt into hosted conversations. It also describes the limits on what a reply can change.
 
 ## Building the game

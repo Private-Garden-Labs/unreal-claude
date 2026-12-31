@@ -47,6 +47,20 @@ On an M5 Pro at 1728×1084 with MetalFX at 67%, the eight-stop profile averaged 
 
 The game stores `MacUpscaler` and `MacScaleIndex` in the Mac profile's `[RuralExplorer]` section. Visual quality uses Unreal's own `[ScalabilityGroups]` in the same file. Windows keeps its own DLSS choices. To recover from a MetalFX launch problem, run `open -n "/path/to/AsterVale.app" --args -RuralTSR` and select TSR in the menu to save the preference.
 
+## Play with Claude and Codex
+
+The packaged app is sandboxed and cannot start other programs. `Play-Mac.sh` runs the local village server beside it and stops that server when you quit the game.
+
+```bash
+bash Play-Mac.sh --check
+```
+
+```bash
+bash Play-Mac.sh
+```
+
+`--check` reports whether Claude Code and Codex are installed and signed in, without asking either a question. Either one is enough. When one is missing or out of usage, the other speaks for everybody. The first launch may show a macOS prompt about access to another app's data, because the server leaves a small link file in the game's own folder. Add `--offline` to play without the server, `--budget 60` to lower the daily limit of 160 replies, or `--forget` to clear what the residents remember. [CODEX.md](AsterVale/Tools/Vale/Life/CODEX.md) lists what each tool is allowed to see and do.
+
 ## Checks on the Mac
 
 `--verify` launches the packaged game three times with separate test data, querying the frame cap and anti-aliasing setting. It exercises movement, camera switching, pause and resume. It checks TSR selection, simulated lack of MetalFX support, then a completed MetalFX GPU frame. It expects a MetalFX-capable Mac for the third run. The upscaler overrides apply only to the test process. To repeat without rebuilding, run

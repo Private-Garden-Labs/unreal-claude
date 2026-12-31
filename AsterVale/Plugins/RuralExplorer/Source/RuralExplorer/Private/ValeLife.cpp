@@ -1,5 +1,6 @@
 #include "ValeLife.h"
 #include "ValeLife.Model.h"
+#include "ValeVillage.Model.h"
 
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
@@ -148,7 +149,8 @@ namespace ValeIO
             TEXT("ValeWaterSwimTest"), TEXT("ValeWaterSpawnTest"), TEXT("ValeWaterRunoffTest"),
             TEXT("ValeWaterPixels"), TEXT("ValeWaterWidth"), TEXT("ValeWaterHeight"),
             TEXT("ValeWaterMaskOffset"), TEXT("ValeSiltCheck"), TEXT("ValeSunBudget"),
-            TEXT("ValeNoCaustics"), TEXT("ValeNoRainContacts")
+            TEXT("ValeNoCaustics"), TEXT("ValeNoRainContacts"), TEXT("ValeVillage"), TEXT("ValeMinds"),
+            TEXT("ValeNature")
         };
         if (OutSeries) *OutSeries = 0;
         int32 Series = 0;
@@ -201,14 +203,92 @@ namespace ValeIO
         {
             if (Result.Len() >= Length) break;
             // Keep apostrophes, dashes and typographic quotes. Exclude line
-            // separators, directional controls, invisible marks and surrogates.
+            // separators, directional controls, invisible marks, surrogates and
+            // private glyphs. The authority refuses the same ones.
             if (C >= 32 && C != '<' && C != '>' && !(C >= 127 && C <= 159) &&
                 C != 0x00ad && C != 0x061c && C != 0xfeff &&
                 !(C >= 0x200b && C <= 0x200f) && !(C >= 0x2028 && C <= 0x202e) &&
-                !(C >= 0x2060 && C <= 0x206f) && !(C >= 0xd800 && C <= 0xdfff))
+                !(C >= 0x2060 && C <= 0x206f) && !(C >= 0xd800 && C <= 0xf8ff) &&
+                !(C >= 0xfff0 && C <= 0xffff) && C != 0x180e && !(C >= 0x0600 && C <= 0x0605) &&
+                C != 0x06dd && C != 0x070f && C != 0x0890 && C != 0x0891 && C != 0x08e2)
                 Result.AppendChar(C);
         }
         return Result.TrimStartAndEnd();
+    }
+
+    // Residents first, then the neighbours, in the order the whole game uses.
+    constexpr int Everyone = int(Weirfold::Count) + int(Weirfold::Village::Count);
+    static_assert(int(Weirfold::Count) == Weirfold::Village::First && Everyone == FValeParley::Everyone);
+
+    static FString PersonId(int Index)
+    {
+        const char* Id = Index < Weirfold::Count ? Weirfold::People[Index].Id :
+            Weirfold::Village::Folk[Index - Weirfold::Count].Id;
+        return UTF8_TO_TCHAR(Id);
+    }
+
+    static int Person(const FString& Id)
+    {
+        for (int I = 0; I < Everyone; ++I)
+            if (Id.Equals(PersonId(I), ESearchCase::CaseSensitive)) return I;
+        return INDEX_NONE;
+    }
+
+    static bool IsVoice(const FString& Name)
+    {
+        return Name.Equals(TEXT("Claude"), ESearchCase::CaseSensitive) ||
+               Name.Equals(TEXT("Codex"), ESearchCase::CaseSensitive);
+    }
+
+    // The reader converts numbers and booleans to text. Accept only text.
+    static bool Text(const FObject& Root, const TCHAR* Field, FString& Out)
+    {
+        return Root->HasTypedField<EJson::String>(Field) && Root->TryGetStringField(Field, Out);
+    }
+
+    struct FMinds
+    {
+        FString Status, Voice, Action;
+        TArray<FValeWords> Talk;
+    };
+
+    // Optional and written by someone else. Anything unexpected is left out
+    // on its own, and the state in the same reply still counts.
+    static FMinds Minds(const FObject& Root)
+    {
+        static constexpr const TCHAR* Known[]{ TEXT("idle"), TEXT("thinking"), TEXT("spoken"), TEXT("busy"),
+            TEXT("budget"), TEXT("signin"), TEXT("slow"), TEXT("failed") };
+        FMinds Out;
+        const FObject* Data = nullptr;
+        if (!Root->HasTypedField<EJson::Object>(TEXT("minds")) ||
+            !Root->TryGetObjectField(TEXT("minds"), Data)) return Out;
+        FString Word;
+        if (Text(*Data, TEXT("status"), Word))
+            for (const TCHAR* Status : Known)
+                if (Word.Equals(Status, ESearchCase::CaseSensitive)) Out.Status = Word;
+        if (Text(*Data, TEXT("voice"), Word) && IsVoice(Word)) Out.Voice = Word;
+        if (Text(*Data, TEXT("action"), Word))
+            for (const char* Wish : Weirfold::Village::Wishes)
+                if (Word.Equals(UTF8_TO_TCHAR(Wish), ESearchCase::CaseSensitive)) Out.Action = Word;
+        const FValues* Rows = nullptr;
+        if (!(*Data)->HasTypedField<EJson::Array>(TEXT("talk")) ||
+            !(*Data)->TryGetArrayField(TEXT("talk"), Rows) || Rows->Num() > 4) return Out;
+        for (const auto& Row : *Rows)
+        {
+            // The turns are in order. Nothing after a broken one would make sense.
+            const FObject* Turn = nullptr;
+            FString Speaker, Listener, Line;
+            FValeWords W;
+            if (!Row || Row->Type != EJson::Object || !Row->TryGetObject(Turn) || !Text(*Turn, TEXT("person"), Speaker) ||
+                !Text(*Turn, TEXT("to"), Listener) || !Text(*Turn, TEXT("line"), Line) ||
+                !Text(*Turn, TEXT("voice"), W.Voice) || !IsVoice(W.Voice)) break;
+            W.Person = Person(Speaker);
+            W.Listener = Person(Listener);
+            W.Line = CleanLine(Line, 180);
+            if (W.Person == INDEX_NONE || W.Listener == INDEX_NONE || W.Person == W.Listener || W.Line.IsEmpty()) break;
+            Out.Talk.Add(MoveTemp(W));
+        }
+        return Out;
     }
 }
 
@@ -228,6 +308,18 @@ struct FValeLife::FSession
         bool TalkOnly() const { return Intent == TEXT("talk") || !Words.IsEmpty(); }
     };
 
+    // Words to a neighbour, or an exchange between two people who are standing
+    // together. Each goes out once and is then watched. Memory only.
+    struct FAside
+    {
+        FString Id, Words;
+        int First = INDEX_NONE, Second = INDEX_NONE, Told = 0;
+        double Age = 0;
+        bool bSent = false;
+
+        bool Open() const { return !Id.IsEmpty(); }
+    };
+
     Weirfold::World W;
     TArray<Weirfold::Event> History;
     TArray<FMeeting> Queue;
@@ -238,6 +330,13 @@ struct FValeLife::FSession
     bool bWritable = true, bRecovered = false, bConnected = false, bReason = false;
     bool bProvider = false, bPreset = false, bMiller = false;
     bool bAnswerCheck = false;
+    bool bMinds = false, bMindCheck = false, bOtherWatch = false;
+    FString Voices[ValeIO::Everyone];
+    FAside Question, Gossip;
+    TArray<FValeWords> Spoken;
+    // Why the visitor's last question had no answer. Fixed words only.
+    FString Trouble, TroubleVoice;
+    int TroubleWith = INDEX_NONE;
     FHttpRequestPtr Request;
     FString SentKind, SentId;
 #if !UE_BUILD_SHIPPING
@@ -587,9 +686,10 @@ struct FValeLife::FSession
         return float((M + (W.Second % Weirfold::DaySeconds - Weirfold::SecondsAt(M) + Fraction) / Width) / 60.);
     }
 
-    bool ReadLink()
+    bool ReadLink() { return ReadLink(ValeIO::Read(Link)); }
+
+    bool ReadLink(const ValeIO::FObject& Root)
     {
-        const auto Root = ValeIO::Read(Link);
         FString Identity, SessionToken;
         int LocalPort = 0;
         if (!Root || !Root->TryGetStringField(TEXT("world"), Identity) || !ValeIO::Hex(Identity, 32) ||
@@ -614,6 +714,31 @@ struct FValeLife::FSession
         if (bMillProbe && !bLocalMill) return false;
 #endif
         if (bAnswerCheck && (bLocalMill || !(bPresetOnly && bIntent))) return false;
+        // Two command line minds, and who speaks through which. A preset
+        // provider never takes a visitor's own words, whatever else it says.
+        bool bTwoMinds = false;
+        if (Root->HasField(TEXT("minds")) && (!Root->HasTypedField<EJson::Boolean>(TEXT("minds")) ||
+            !Root->TryGetBoolField(TEXT("minds"), bTwoMinds))) return false;
+        if (bTwoMinds && (bPresetOnly || !bIntent)) return false;
+        FString Speakers[ValeIO::Everyone];
+        if (Root->HasField(TEXT("voices")))
+        {
+            const ValeIO::FObject* Names = nullptr;
+            if (!bTwoMinds || !Root->HasTypedField<EJson::Object>(TEXT("voices")) ||
+                !Root->TryGetObjectField(TEXT("voices"), Names)) return false;
+            int Known = 0;
+            for (int I = 0; I < ValeIO::Everyone; ++I)
+            {
+                const FString Id = ValeIO::PersonId(I);
+                if (!(*Names)->HasField(Id)) continue;
+                if (!ValeIO::Text(*Names, *Id, Speakers[I]) || !ValeIO::IsVoice(Speakers[I])) return false;
+                ++Known;
+            }
+            if (Known != (*Names)->Values.Num()) return false;
+        }
+        if (bMindCheck && !bTwoMinds) return false;
+        bMinds = bTwoMinds;
+        for (int I = 0; I < ValeIO::Everyone; ++I) Voices[I] = MoveTemp(Speakers[I]);
         bMiller = bLocalMill;
         bPreset = bPresetOnly;
         bSupportsIntent = bIntent;
@@ -629,6 +754,12 @@ struct FValeLife::FSession
     void Disconnect()
     {
         if (bConnected) UE_LOG(LogValeLife, Display, TEXT("Weirfold authority unavailable. Continuing locally."));
+        // Neither side conversation survives the link, nor does a word of it.
+        const int Asked = WaitingFor();
+        if (bMinds && Asked != INDEX_NONE) Stay(Asked, TEXT("away"), {});
+        Question = {};
+        Gossip = {};
+        Spoken.Reset();
         bConnected = false;
         bProvider = false;
         // A later authority can acknowledge the same encounters, but never
@@ -668,34 +799,104 @@ struct FValeLife::FSession
             }
         }
         bConnected = true;
+        const ValeIO::FMinds Report = bMinds ? ValeIO::Minds(Root) : ValeIO::FMinds();
         if (SentKind == TEXT("greet") && !Queue.IsEmpty() && Id == Queue[0].Id)
         {
             const FMeeting& M = Queue[0];
-            if (Queue.Num() == 1)
+            const bool bAsked = bMinds && M.bReason;
+            if (Queue.Num() == 1 || bAsked)
             {
-                if (!M.LocalLine.IsEmpty() && !Line.IsEmpty() && Line != M.LocalLine)
+                // A typed question waits for its answer. The authority's own
+                // wording of a greeting would read as a reply to it.
+                if (!bAsked && !M.LocalLine.IsEmpty() && !Line.IsEmpty() && Line != M.LocalLine)
                     SetReply(M.Index, Line);
                 if (bPending && M.bReason)
                 {
                     WatchId = Id;
                     WatchIndex = M.Index;
                 }
+                else if (bAsked) Answer(M.Index, {}, Report, M.LocalLine.IsEmpty() && W.QuestionBlocked(M.Index));
             }
             Queue.RemoveAt(0);
             SaveIn = 0;
         }
         else if (SentKind == TEXT("watch") && Id == WatchId && !bPending)
         {
-            if (!Line.IsEmpty()) SetReply(WatchIndex, Line);
+            if (bMinds) Answer(WatchIndex, Line, Report);
+            else if (!Line.IsEmpty()) SetReply(WatchIndex, Line);
             WatchId.Reset();
         }
+        else if (Question.Open() && Id == Question.Id)
+        {
+            if (!bPending)
+            {
+                Answer(Question.First, Line, Report);
+                Question = {};
+            }
+        }
+        else if (Gossip.Open() && Id == Gossip.Id) Relay(Report, bPending);
         // Unacknowledged greetings remain visible while the authority catches up.
         for (const FMeeting& M : Queue)
         {
             if (M.Trip) W.Protect(M.Index, M.Trip, Log());
             else if (!M.TalkOnly() || !W.QuestionBlocked(M.Index)) W.Greet(M.Index, Log());
         }
-        SyncIn = !Queue.IsEmpty() ? .1 : !WatchId.IsEmpty() ? .65 : 10.;
+        SyncIn = !Queue.IsEmpty() || (Question.Open() && !Question.bSent) ? .1 :
+                 !WatchId.IsEmpty() || Question.Open() || Gossip.Open() ? .65 : 10.;
+    }
+
+    // Whoever the visitor asked last, until the answer arrives.
+    int WaitingFor() const
+    {
+        if (Question.Open()) return Question.First;
+        for (const FMeeting& M : Queue) if (M.bReason) return M.Index;
+        return WatchId.IsEmpty() ? INDEX_NONE : WatchIndex;
+    }
+
+    // Someone keeps quiet. Remember the reason, never what was asked. A
+    // handoff means the authority would not talk over an open offer of a sack.
+    void Stay(int Index, const TCHAR* Reason, const FString& Voice)
+    {
+        Trouble = Reason;
+        TroubleVoice = Voice.IsEmpty() ? Voices[Index] : Voice;
+        TroubleWith = Index;
+    }
+
+    void Answer(int Index, const FString& Line, const ValeIO::FMinds& Report, bool bHandoff = false)
+    {
+        if (Index < 0 || Index >= ValeIO::Everyone) return;
+        FValeWords Said;
+        Said.Person = Index;
+        Said.Line = ValeIO::CleanLine(Line, 180);
+        Said.Voice = Report.Voice.IsEmpty() ? Voices[Index] : Report.Voice;
+        if (Said.Line.IsEmpty())
+        {
+            const FString& Why = Report.Status;
+            const bool bKnown = Why == TEXT("busy") || Why == TEXT("budget") || Why == TEXT("signin") || Why == TEXT("slow");
+            Stay(Index, bKnown ? *Why : bHandoff ? TEXT("handoff") : TEXT("failed"), Said.Voice);
+            return;
+        }
+        Trouble.Reset();
+        if (Index >= Weirfold::Count) Said.Wish = Report.Action;
+        Spoken.Add(MoveTemp(Said));
+    }
+
+    // Pass on each finished turn of an overheard exchange once.
+    void Relay(const ValeIO::FMinds& Report, bool bPending)
+    {
+        while (Gossip.Told < Report.Talk.Num())
+        {
+            FValeWords Turn = Report.Talk[Gossip.Told++];
+            if (!(Turn.Person == Gossip.First && Turn.Listener == Gossip.Second) &&
+                !(Turn.Person == Gossip.Second && Turn.Listener == Gossip.First))
+            {
+                Gossip = {};
+                return;
+            }
+            Turn.bLast = !bPending && Gossip.Told == Report.Talk.Num();
+            Spoken.Add(MoveTemp(Turn));
+        }
+        if (!bPending) Gossip = {};
     }
 
     void SetReply(int Index, const FString& Line)
@@ -704,22 +905,10 @@ struct FValeLife::FSession
         Reply = FString(UTF8_TO_TCHAR(Weirfold::People[Index].Name)) + TEXT("    ") + ValeIO::CleanLine(Line, 180);
     }
 
-    void Sync(float Delta)
+    // Greetings first, then the visitor's own words, then eavesdropping.
+    ValeIO::FObject NextRequest()
     {
-        if (Link.IsEmpty()) return;
-        if (Request)
-        {
-            if (!EHttpRequestStatus::IsFinished(Request->GetStatus())) return;
-            Receive(Request->GetStatus() == EHttpRequestStatus::Succeeded ? Request->GetResponse() : nullptr);
-            Request.Reset();
-            return;
-        }
-        // Let startup PSOs and the network thread settle. Cold rendering
-        // frames can consume a short HTTP timeout before the very first poll.
-        SyncIn -= bFirstRequest ? FMath::Min(Delta, .1f) : Delta;
-        if (SyncIn > 0) return;
-        if (!bConnected && !ReadLink()) return Disconnect();
-        auto Root = Envelope();
+        const auto Root = Envelope();
         SentKind = TEXT("sync");
         SentId.Reset();
         if (!Queue.IsEmpty())
@@ -733,13 +922,63 @@ struct FValeLife::FSession
             Root->SetBoolField(TEXT("reason"), M.bReason);
             Root->SetStringField(TEXT("words"), M.bReason ? M.Words : FString());
         }
-        else if (!WatchId.IsEmpty())
+        else if (Question.Open() && !Question.bSent)
         {
+            SentKind = TEXT("chat");
+            SentId = Question.Id;
+            Root->SetStringField(TEXT("person"), ValeIO::PersonId(Question.First));
+            Root->SetStringField(TEXT("words"), Question.Words);
+            Question.bSent = true;
+            Question.Words.Reset();
+        }
+        else if (!WatchId.IsEmpty() || Question.Open())
+        {
+            // A resident and a neighbour may each owe an answer. Take turns.
+            bOtherWatch = Question.Open() && (WatchId.IsEmpty() || !bOtherWatch);
             SentKind = TEXT("watch");
-            SentId = WatchId;
+            SentId = bOtherWatch ? Question.Id : WatchId;
+        }
+        else if (Gossip.Open())
+        {
+            SentKind = Gossip.bSent ? TEXT("watch") : TEXT("overhear");
+            SentId = Gossip.Id;
+            if (!Gossip.bSent)
+            {
+                ValeIO::FValues Names;
+                for (const int I : { Gossip.First, Gossip.Second })
+                    Names.Add(MakeShared<FJsonValueString>(ValeIO::PersonId(I)));
+                Root->SetArrayField(TEXT("people"), Names);
+            }
+            Gossip.bSent = true;
         }
         Root->SetStringField(TEXT("kind"), SentKind);
         Root->SetStringField(TEXT("id"), SentId);
+        return Root;
+    }
+
+    void Sync(float Delta)
+    {
+        if (Link.IsEmpty()) return;
+        // The authority has shorter limits of its own. Never wait forever.
+        if (Question.Open() && (Question.Age += Delta) > 100.)
+        {
+            Stay(Question.First, TEXT("slow"), {});
+            Question = {};
+        }
+        if (Gossip.Open() && (Gossip.Age += Delta) > 100.) Gossip = {};
+        if (Request)
+        {
+            if (!EHttpRequestStatus::IsFinished(Request->GetStatus())) return;
+            Receive(Request->GetStatus() == EHttpRequestStatus::Succeeded ? Request->GetResponse() : nullptr);
+            Request.Reset();
+            return;
+        }
+        // Let startup PSOs and the network thread settle. Cold rendering
+        // frames can consume a short HTTP timeout before the very first poll.
+        SyncIn -= bFirstRequest ? FMath::Min(Delta, .1f) : Delta;
+        if (SyncIn > 0) return;
+        if (!bConnected && !ReadLink()) return Disconnect();
+        const auto Root = NextRequest();
         FString Text;
         if (!ValeIO::Encode(Root, Text)) return Disconnect();
         Request = FHttpModule::Get().CreateRequest();
@@ -853,6 +1092,155 @@ struct FValeLife::FSession
                W.ValidTail(History.GetData(),History.Num());
     }
 
+    // The whole side channel without a connection. Requests come from the same
+    // builder and replies pass through the same parser as in play.
+    static bool CheckMinds()
+    {
+        auto Offer = [](const TCHAR* Extra)
+        {
+            return ValeIO::Parse(FString::Printf(TEXT("{\"version\":%d,\"world\":\"%s\",\"token\":\"%s\",\"port\":40000,")
+                TEXT("\"probe\":false,\"reasoning\":true,\"intent\":true%s}"), Weirfold::Version,
+                *FString::ChrN(32, TEXT('a')), *FString::ChrN(64, TEXT('b')), Extra));
+        };
+        // One odd voice refuses the link, and a preset is never a mind.
+        FSession Strict;
+        for (const TCHAR* Extra : { TEXT(",\"minds\":1"), TEXT(",\"minds\":\"true\""), TEXT(",\"voices\":{}"),
+            TEXT(",\"minds\":false,\"voices\":{\"tom\":\"Codex\"}"), TEXT(",\"minds\":true,\"voices\":[]"),
+            TEXT(",\"minds\":true,\"voices\":{\"tom\":\"codex\"}"), TEXT(",\"minds\":true,\"voices\":{\"tom\":7}"),
+            TEXT(",\"minds\":true,\"voices\":{\"tom\":\"Codex\",\"player\":\"Claude\"}"),
+            TEXT(",\"minds\":true,\"preset\":true,\"voices\":{\"tom\":\"Codex\"}") })
+            if (Strict.ReadLink(Offer(Extra)) || Strict.bMinds) return false;
+        if (!Strict.ReadLink(Offer(TEXT(""))) || Strict.bMinds || !Strict.bProvider ||
+            !Strict.ReadLink(Offer(TEXT(",\"minds\":true,\"voices\":{\"iona\":\"Claude\",\"corin\":\"Codex\"}"))) ||
+            !Strict.bMinds || Strict.Voices[0] != TEXT("Claude") || Strict.Voices[6] != TEXT("Codex") ||
+            !Strict.Voices[1].IsEmpty() || !Strict.ReadLink(Offer(TEXT(",\"minds\":true"))) ||
+            !Strict.Voices[0].IsEmpty()) return false;
+
+        constexpr int Wren = 3, Maud = 5, Corin = 6;
+        const FString Prompt = TEXT("Is there any bread left?");
+        FValeLife Mind;
+        Mind.Session = MakeUnique<FSession>();
+        auto& S = *Mind.Session;
+        FSession Far;
+        S.bWritable = false;
+        S.Link = TEXT("minds test");
+        S.bConnected = S.bProvider = S.bMinds = true;
+        S.Voices[0] = S.Voices[Maud] = TEXT("Claude");
+        S.Voices[1] = S.Voices[Corin] = TEXT("Codex");
+        S.Present(Mind.Current);
+        auto Sent = [&](const TCHAR* Kind, int Fields)
+        {
+            const auto Root = S.NextRequest();
+            FString Name;
+            return Root->Values.Num() == Fields && Root->TryGetStringField(TEXT("kind"), Name) && Name == Kind &&
+                (S.SentId.IsEmpty() || ValeIO::Hex(S.SentId, 32));
+        };
+        auto Back = [&](const TCHAR* Line, bool bPending, const TCHAR* Minds)
+        {
+            const auto Root = S.Envelope();
+            ValeIO::WriteSnapshot(Root, Far.W, Far.History);
+            Root->SetStringField(TEXT("id"), S.SentId);
+            Root->SetStringField(TEXT("line"), Line);
+            Root->SetBoolField(TEXT("pending"), bPending);
+            if (const auto Extra = ValeIO::Parse(FString::Printf(TEXT("{\"minds\":%s}"), Minds)))
+                Root->SetField(TEXT("minds"), Extra->TryGetField(TEXT("minds")));
+            S.Acknowledge(Root);
+            return S.bConnected && S.W.Serial >= Far.W.Serial;
+        };
+        FValeWords Heard;
+        FString Encoded;
+        const TCHAR* const Waiting = TEXT("{\"status\":\"thinking\",\"voice\":\"Claude\",\"action\":\"\",\"talk\":[]}");
+
+        // Nobody speaks without the player's consent, or through a preset.
+        if (Mind.HasMinds() || Mind.Chat(Maud, Prompt) || Mind.Overhear(Maud, Corin)) return false;
+        S.bReason = S.bPreset = true;
+        if (Mind.HasMinds() || Mind.Chat(Maud, Prompt) || !Mind.VoiceOf(Maud).IsEmpty()) return false;
+        S.bPreset = false;
+        if (!Mind.HasMinds() || Mind.Chat(0, Prompt) || Mind.Chat(Wren, Prompt) || Mind.Chat(7, Prompt) ||
+            Mind.Chat(Maud, TEXT("  ")) || Mind.Chat(Maud, TEXT("<tag>")) ||
+            Mind.Chat(Maud, FString::ChrN(241, TEXT('A'))) || Mind.Overhear(Maud, Maud) || Mind.Overhear(Maud, Wren)) return false;
+
+        // One question, sent once, then watched to its answer.
+        if (!Mind.Chat(Maud, Prompt) || Mind.Chat(Maud, Prompt) || Mind.Overhear(1, Corin) || !Mind.ThinkingOf(Maud) ||
+            Mind.ThinkingOf(Corin) || !ValeIO::Encode(S.Checkpoint(), Encoded) || Encoded.Contains(Prompt) ||
+            Encoded.Contains(S.Question.Id) || Encoded.Contains(TEXT("Claude"))) return false;
+        if (!Sent(TEXT("chat"), 6) || !S.Question.Words.IsEmpty()) return false;
+        const FString Asked = S.SentId;
+        if (!Back(TEXT(""), true, Waiting) || !Mind.Thinking() || Mind.TakeWords(Heard) || S.SyncIn < .6 ||
+            !Sent(TEXT("watch"), 4) || S.SentId != Asked) return false;
+        if (!Back(TEXT("Two <b>loaves</b>."), false,
+                TEXT("{\"status\":\"spoken\",\"voice\":\"Codex\",\"action\":\"follow\",\"talk\":[]}")) ||
+            Mind.Thinking() || !Mind.TakeWords(Heard) || Heard.Person != Maud || Heard.Listener != INDEX_NONE ||
+            Heard.Line != TEXT("Two bloaves/b.") || Heard.Voice != TEXT("Codex") || Heard.Wish != TEXT("follow") ||
+            !Heard.bLast || Mind.TakeWords(Heard) || !Mind.MindNotice().IsEmpty()) return false;
+
+        // Odd extras cost only themselves. The line and the state still count.
+        for (const TCHAR* Odd : { TEXT("null"), TEXT("5"), TEXT("[]"), TEXT("{}"),
+            TEXT("{\"status\":\"rich\",\"voice\":\"Parrot\",\"action\":\"steal\",\"talk\":\"none\"}"),
+            TEXT("{\"status\":3,\"voice\":true,\"action\":[],\"talk\":[1,2,3,4,5]}") })
+        {
+            Heard = {};
+            if (!Mind.Chat(Maud, Prompt) || !Sent(TEXT("chat"), 6) || !Back(TEXT("Yes."), false, Odd) ||
+                !Mind.TakeWords(Heard) || Heard.Line != TEXT("Yes.") || Heard.Voice != TEXT("Claude") ||
+                !Heard.Wish.IsEmpty() || Mind.TakeWords(Heard)) return false;
+        }
+        if (!Mind.Chat(Corin, Prompt) || !Sent(TEXT("chat"), 6) ||
+            !Back(TEXT(""), false, TEXT("{\"status\":\"budget\",\"voice\":\"Codex\",\"action\":\"\",\"talk\":[]}")) ||
+            Mind.TakeWords(Heard) || Mind.MindNotice() != TEXT("Codex has reached today's limit. Corin keeps to his usual words.")) return false;
+
+        // An overheard exchange arrives turn by turn, each turn once.
+        const TCHAR* const One = TEXT("{\"person\":\"maud\",\"to\":\"corin\",\"line\":\"Mind the crusts.\",\"voice\":\"Claude\"}");
+        const TCHAR* const Two = TEXT("{\"person\":\"corin\",\"to\":\"maud\",\"line\":\"They're well joined.\",\"voice\":\"Codex\"}");
+        auto Talk = [](std::initializer_list<const TCHAR*> Rows)
+        {
+            FString All;
+            for (const TCHAR* Row : Rows) All += (All.IsEmpty() ? TEXT("") : TEXT(",")) + FString(Row);
+            return TEXT("{\"status\":\"thinking\",\"voice\":\"Claude\",\"action\":\"\",\"talk\":[") + All + TEXT("]}");
+        };
+        if (!Mind.Overhear(Maud, Corin) || Mind.Overhear(0, 1) || !Sent(TEXT("overhear"), 5) ||
+            !Back(TEXT(""), true, *Talk({ One })) || !Mind.TakeWords(Heard) || Heard.Person != Maud ||
+            Heard.Listener != Corin || Heard.Voice != TEXT("Claude") || Heard.bLast || Mind.TakeWords(Heard) ||
+            !Sent(TEXT("watch"), 4) || !Back(TEXT(""), true, *Talk({ One })) || Mind.TakeWords(Heard) ||
+            !Sent(TEXT("watch"), 4) || !Back(TEXT(""), false, *Talk({ One, Two })) || !Mind.TakeWords(Heard) ||
+            Heard.Person != Corin || Heard.Voice != TEXT("Codex") || !Heard.bLast || Mind.TakeWords(Heard) ||
+            Mind.Overhearing()) return false;
+        // Stop at the first broken turn. Refuse a conversation between others.
+        if (!Mind.Overhear(Corin, Maud) || !Sent(TEXT("overhear"), 5) ||
+            !Back(TEXT(""), true, *Talk({ One, TEXT("{\"person\":\"maud\",\"to\":\"maud\",\"line\":\"Hm.\",\"voice\":\"Claude\"}"), Two })) ||
+            !Mind.TakeWords(Heard) || Mind.TakeWords(Heard) || !Mind.Overhearing() || !Sent(TEXT("watch"), 4) ||
+            !Back(TEXT(""), true, *Talk({ One, TEXT("{\"person\":\"tom\",\"to\":\"iona\",\"line\":\"Hm.\",\"voice\":\"Codex\"}") })) ||
+            Mind.TakeWords(Heard) || Mind.Overhearing()) return false;
+
+        // Greetings first, then the visitor's words, then eavesdropping. A
+        // greeting without words never asks a model.
+        if (!Mind.Overhear(Maud, Corin) || !Mind.Chat(Maud, Prompt) || Mind.Greet(2).IsEmpty() ||
+            S.Queue.Num() != 1 || S.Queue[0].bReason || !Sent(TEXT("greet"), 8)) return false;
+        Far.W.Greet(2, Far.Log());
+        if (!Back(TEXT(""), false, Waiting) || S.SyncIn > .2 || !Sent(TEXT("chat"), 6) || !Back(TEXT(""), true, Waiting) ||
+            !Sent(TEXT("watch"), 4) || S.SentId != S.Question.Id || !Back(TEXT("Plenty."), false, Waiting) ||
+            !Mind.TakeWords(Heard) || !Sent(TEXT("overhear"), 5)) return false;
+        Mind.DropOverheard();
+        if (!Back(TEXT(""), true, *Talk({ One })) || Mind.TakeWords(Heard)) return false;
+
+        // Residents keep their meeting. Their answer has a speaker of its own.
+        FString Local, Late;
+        if (!Mind.Ask(1, Prompt, Local) || !Mind.ThinkingOf(1) || !Sent(TEXT("greet"), 8)) return false;
+        Far.W.Greet(1, Far.Log());
+        if (!Back(*Local, true, Waiting) || !Sent(TEXT("watch"), 4) || !Back(TEXT("Ask Maud."), false, Waiting) ||
+            Mind.TakeReply(Late) || !Mind.TakeWords(Heard) || Heard.Person != 1 || Heard.Voice != TEXT("Claude") ||
+            !Heard.Wish.IsEmpty() || Mind.Thinking()) return false;
+
+        // Losing the link loses the words, and says so once.
+        if (!Mind.Overhear(Maud, Corin) || !Mind.Chat(Corin, Prompt)) return false;
+        S.Spoken.AddDefaulted();
+        S.Disconnect();
+        if (Mind.HasMinds() || Mind.Overhearing() || Mind.TakeWords(Heard) || S.Question.Open() ||
+            !Mind.MindNotice().Contains(TEXT("Corin")) || !Sent(TEXT("sync"), 4) ||
+            !ValeIO::Encode(S.Checkpoint(), Encoded) || Encoded.Contains(Prompt)) return false;
+        UE_LOG(LogValeLife, Display, TEXT("ValeLife minds PASS. One question, one exchange and nothing kept."));
+        return true;
+    }
+
     static bool Check()
     {
         int32 Visit = 0;
@@ -866,7 +1254,8 @@ struct FValeLife::FSession
             !ValeIO::Review(TEXT("-ValeWaterAudit")) || !ValeIO::Review(TEXT("-ValeListen")) ||
             !ValeIO::Review(TEXT("-ValeNoRainContacts")) || !ValeIO::Review(TEXT("-ValeNoCaustics")) ||
             !ValeIO::Review(TEXT("-ValeServer -ValeSocial=2")) || !ValeIO::Review(TEXT("-ValeConversationCheck")) ||
-            !ValeIO::Review(TEXT("-ValeAI -ValeAnswerCheck")) ||
+            !ValeIO::Review(TEXT("-ValeAI -ValeAnswerCheck")) || !ValeIO::Review(TEXT("-ValeVillage=1")) ||
+            !ValeIO::Review(TEXT("-ValeServer -ValeAI -ValeMinds=1 -UserDir=x")) ||
             !ValeIO::Review(TEXT("-ValeMiller=1 -ValeServer")) ||
             !ValeIO::Review(TEXT("-ValeSeries=0")) || !ValeIO::Review(TEXT("-ValeSeries=-1")) ||
             !ValeIO::Review(TEXT("-ValeSeries=3x")) || !ValeIO::Review(TEXT("-ValeSeries=2147483648")) ||
@@ -876,6 +1265,7 @@ struct FValeLife::FSession
             !ValeIO::Review(TEXT("-ValeSeries=9 -ValeView=2"), &Visit) || Visit != 0 ||
             ValeIO::Review(TEXT("-ValeServer -ValeAI -log=ValeCheck.log"), &Visit) || Visit != 0) return false;
 
+        if (!CheckMinds()) return false;
         // A preset-only link in ordinary play can send an opted-in
         // greeting. It never accepts the visitor's private text.
         {
@@ -1204,6 +1594,20 @@ void FValeLife::Start(int32 RegionSeed)
         S.Link = FPaths::ProjectSavedDir() / TEXT("ValeProbe.link");
         S.ProbeStep = 0;
     }
+    int32 MindCase = 0;
+    if (FParse::Value(Args, TEXT("ValeMinds="), MindCase))
+    {
+        // Live questions spend a real allowance, so this takes an ordinary
+        // link. Accept one only from a private user folder, never from the
+        // player's own, and never beside another review of the authority.
+        S.bWritable = false;
+        FString Folder;
+        S.bMindCheck = MindCase == 1 && S.Link.IsEmpty() && FParse::Param(Args, TEXT("ValeAI")) &&
+            FParse::Value(Args, TEXT("UserDir="), Folder) && !Folder.IsEmpty();
+        S.bReason = S.bMindCheck;
+        if (S.bMindCheck) S.Link = FPaths::ProjectSavedDir() / TEXT("Vale.link");
+        else UE_LOG(LogValeLife, Error, TEXT("The minds review needs -ValeMinds=1, -ValeAI and its own -UserDir."));
+    }
 #endif
     if (S.bWritable)
     {
@@ -1447,7 +1851,9 @@ bool FValeLife::Ask(int32 Index, const FString& Words, FString& OutLine)
 {
     OutLine.Reset();
     if (!CanAsk() || !Current.People.IsValidIndex(Index)) return false;
-    const auto& S = *Session;
+    auto& S = *Session;
+    // The visitor has walked on. An answer still owed elsewhere can go unheard.
+    if (S.bMinds && !S.WatchId.IsEmpty() && S.WatchIndex != Index) S.WatchId.Reset();
     if (!S.Queue.IsEmpty() || !S.WatchId.IsEmpty())
     {
         OutLine = TEXT("Give me a moment to finish my thought.");
@@ -1463,10 +1869,19 @@ bool FValeLife::Ask(int32 Index, const FString& Words, FString& OutLine)
         OutLine = TEXT("Use a single line of plain text, up to 240 characters.");
         return false;
     }
+    S.Trouble.Reset();
     if (const char* Blocked = S.W.QuestionBlocked(Index, S.TestRain))
     {
         OutLine = UTF8_TO_TCHAR(Blocked);
-        return false;
+        if (!S.bMinds || !S.bSupportsIntent) return false;
+        // Talk never settles an open offer, here or on the authority. Let it
+        // decide whether a mind may answer in the meantime. Skip the local
+        // greeting, which would hand the sack over.
+        S.Queue.Add(FSession::FMeeting{ FGuid::NewGuid().ToString(EGuidFormats::DigitsLower), Index,
+            Trimmed, FString(), true, TEXT("talk") });
+        S.SyncIn = 0;
+        S.Present(Current);
+        return true;
     }
     OutLine = Greet(Index, Trimmed);
     return true;
@@ -1485,12 +1900,15 @@ FString FValeLife::Greet(int32 Index, const FString& PlayerWords)
     const FString Local = UTF8_TO_TCHAR(S.W.Greet(Index, S.Log(), S.TestRain));
     if (!S.Link.IsEmpty())
     {
-        S.WatchId.Reset();
+        // With minds only typed words reach a model. A plain greeting leaves
+        // an answer that is still on its way alone.
+        const bool bPlain = S.bMinds && PlayerWords.IsEmpty();
+        if (!bPlain) S.WatchId.Reset();
         S.Reply.Reset();
-        const bool bSend = S.bMiller ?
+        const bool bSend = !bPlain && (S.bMiller ?
             (CanDiscussMill(Index) && PreviousCargo == S.W.Cargo &&
              PlayerWords.Equals(SampleQuestion, ESearchCase::CaseSensitive)) :
-            (CanAsk() || (S.bConnected && S.bReason && S.bProvider && S.bPreset && PlayerWords.IsEmpty()));
+            (CanAsk() || (S.bConnected && S.bReason && S.bProvider && S.bPreset && PlayerWords.IsEmpty())));
         FString Intent;
         if (S.bSupportsIntent)
             Intent = PreviousCargo == S.W.Cargo ? TEXT("talk") : S.W.Cargo ? TEXT("take") : TEXT("leave");
@@ -1512,7 +1930,8 @@ FString FValeLife::MarkRushes()
     const FString Local = UTF8_TO_TCHAR(S.W.Protect(Weirfold::Warden, Trip, S.Log()));
     if (!S.Link.IsEmpty() && S.W.Fen.Stake)
     {
-        S.WatchId.Reset();
+        // Marking the strip leaves a mind's pending answer alone, like a plain greeting.
+        if (!S.bMinds) S.WatchId.Reset();
         S.Reply.Reset();
         S.Queue.Add(FSession::FMeeting{ FGuid::NewGuid().ToString(EGuidFormats::DigitsLower),
             Weirfold::Warden, {}, Local, false, TEXT("protect"), Trip });
@@ -1530,3 +1949,108 @@ bool FValeLife::TakeReply(FString& OutLine)
     Session->Reply.Reset();
     return true;
 }
+
+bool FValeLife::HasMinds() const
+{
+    return Session && Session->bConnected && Session->bProvider && Session->bReason &&
+           Session->bMinds && !Session->bPreset;
+}
+
+bool FValeLife::Thinking() const
+{
+    return HasMinds() && Session->WaitingFor() != INDEX_NONE;
+}
+
+bool FValeLife::ThinkingOf(int32 Person) const
+{
+    if (!HasMinds() || Person < 0 || Person >= ValeIO::Everyone) return false;
+    const auto& S = *Session;
+    if (Person >= Weirfold::Count) return S.Question.Open() && S.Question.First == Person;
+    return (!S.WatchId.IsEmpty() && S.WatchIndex == Person) ||
+        S.Queue.ContainsByPredicate([Person](const FSession::FMeeting& M){ return M.bReason && M.Index == Person; });
+}
+
+FString FValeLife::VoiceOf(int32 Person) const
+{
+    return HasMinds() && Person >= 0 && Person < ValeIO::Everyone ? Session->Voices[Person] : FString();
+}
+
+bool FValeLife::Chat(int32 Person, const FString& Words)
+{
+    if (Person < Weirfold::Count || VoiceOf(Person).IsEmpty()) return false;
+    auto& S = *Session;
+    const FString Trimmed = Words.TrimStartAndEnd();
+    if (Trimmed.IsEmpty() || !ValeIO::CleanLine(Trimmed, 240).Equals(Trimmed, ESearchCase::CaseSensitive)) return false;
+    // One question at a time. Walking on to somebody else gives up the last.
+    if (S.Question.Open() && S.Question.First == Person) return false;
+    S.Trouble.Reset();
+    S.Question = {};
+    S.Question.Id = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+    S.Question.First = Person;
+    S.Question.Words = Trimmed;
+    S.SyncIn = 0;
+    return true;
+}
+
+bool FValeLife::Overhear(int32 First, int32 Second)
+{
+    if (First == Second || VoiceOf(First).IsEmpty() || VoiceOf(Second).IsEmpty()) return false;
+    auto& S = *Session;
+    if (S.Gossip.Open() || !S.Queue.IsEmpty() || S.WaitingFor() != INDEX_NONE) return false;
+    S.Gossip.Id = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower);
+    S.Gossip.First = First;
+    S.Gossip.Second = Second;
+    S.SyncIn = 0;
+    return true;
+}
+
+bool FValeLife::Overhearing() const
+{
+    return Session && Session->Gossip.Open();
+}
+
+void FValeLife::DropOverheard()
+{
+    if (!Session) return;
+    Session->Gossip = {};
+    Session->Spoken.RemoveAll([](const FValeWords& W){ return W.Listener != INDEX_NONE; });
+}
+
+bool FValeLife::TakeWords(FValeWords& Out)
+{
+    if (!Session || Session->Spoken.IsEmpty()) return false;
+    Out = MoveTemp(Session->Spoken[0]);
+    Session->Spoken.RemoveAt(0, 1, EAllowShrinking::No);
+    return true;
+}
+
+FString FValeLife::MindNotice() const
+{
+    if (!Session || Session->Trouble.IsEmpty() || Session->TroubleWith < 0) return {};
+    const auto& S = *Session;
+    const int Who = S.TroubleWith;
+    const bool bNeighbour = Who >= Weirfold::Count;
+    const auto& Folk = Weirfold::Village::Folk;
+    // Tom, Osric and Corin are the three men. The rig already tells them apart.
+    const bool bHer = bNeighbour ? Folk[Who - Weirfold::Count].Echo : Who != Weirfold::Miller;
+    const char* Name = bNeighbour ? Folk[Who - Weirfold::Count].Name : Weirfold::People[Who].Name;
+    FString First = UTF8_TO_TCHAR(Name);
+    int32 Space;
+    if (First.FindChar(TEXT(' '), Space)) First.LeftInline(Space);
+    const FString Voice = S.TroubleVoice.IsEmpty() ? FString(TEXT("This voice")) : S.TroubleVoice;
+    const FString Usual = First + (bHer ? TEXT(" keeps to her usual words.") : TEXT(" keeps to his usual words."));
+    if (S.Trouble == TEXT("budget")) return Voice + TEXT(" has reached today's limit. ") + Usual;
+    if (S.Trouble == TEXT("signin")) return Voice + TEXT(" is not signed in on this computer. ") + Usual;
+    if (S.Trouble == TEXT("busy")) return Voice + TEXT(" is busy with someone else. Ask again in a moment.");
+    if (S.Trouble == TEXT("slow")) return Voice + TEXT(" took too long to answer. Ask again, or choose a topic.");
+    if (S.Trouble == TEXT("away")) return FString(TEXT("The connection dropped before an answer came. ")) + Usual;
+    if (S.Trouble == TEXT("handoff"))
+        return Who == Weirfold::Farmer ?
+            TEXT("Iona is holding out a sack of grain. Close with Esc, then press E to take it. Or ask again in a minute.") :
+            TEXT("Tom is waiting for the sack you carry. Close with Esc, then press E to hand it over.");
+    return Voice + TEXT(" had no answer this time. Ask again, or choose a topic.");
+}
+
+#if !UE_BUILD_SHIPPING
+bool FValeLife::ReviewsMinds() const { return Session && Session->bMindCheck; }
+#endif

@@ -158,12 +158,21 @@ class Miller:
         return self.kernel.discuss_mill(view)
 
 
-PROVIDERS = (*ADAPTERS, "codex", "miller")
+PROVIDERS = (*ADAPTERS, "codex", "miller", "minds")
 
 
-def configured(name, model):
+def configured(name, model="", **options):
     if not name:
         return None
+    if name == "minds":
+        if model:
+            raise ValueError("Choose the model of each voice instead.")
+        import minds
+        provider = minds.assemble(**options)
+        if not provider:
+            print(f"Neither Claude Code nor the Codex CLI was found. {minds.ADVICE}")
+            print("Continuing with local routines.")
+        return provider
     if name == "miller":
         if model:
             raise ValueError("The local miller does not use a model.")

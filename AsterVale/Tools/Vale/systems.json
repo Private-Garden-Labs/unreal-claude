@@ -1,5 +1,45 @@
 [
   {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeVillage.cpp",
+    "title": "Four neighbours and their daily round",
+    "packages": [
+      "/Game/Vale/Hamlet/Residents"
+    ],
+    "purpose": "Give Wren, Osric, Maud and Corin work, meals, shelter and sleep from one routine shared by the game and the local authority.",
+    "controls": "ValeVillage.Model.h holds the people, hours, places, greetings and written exchanges. -ValeVillage=1 is the review.",
+    "example": "Stand in the square at midday, then set heavy rain and watch everyone make for the market roof.",
+    "limits": "Neighbours hold no goods and are not saved. Fixed-staging reviews start without them."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeHearths.cpp",
+    "title": "Lit windows and chimney smoke",
+    "packages": [
+      "/Game/Vale/Hamlet"
+    ],
+    "purpose": "Light a home when somebody is in and awake after dusk, and let its chimney smoke at meals and in the evening.",
+    "controls": "One row per household with its kit mesh, dusk offset, meal offset and chimney",
+    "example": "Watch the seven homes from Bell Crag as the sun goes down.",
+    "limits": "With no neighbours present every lamp follows the sun, as in earlier releases."
+  },
+  {
+    "path": "Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeNature.cpp",
+    "title": "Birdsong, crickets, an owl and finches",
+    "packages": [],
+    "purpose": "Fill the valley with short calls learned from code at start, and put small finches on worn ground that fly up when disturbed.",
+    "controls": "Hour, season, rain and warmth. -ValeNature logs each call.",
+    "example": "Walk towards a group of finches on Greenbank lane, or strike the bell beside one.",
+    "limits": "Ten generated recordings and nine birds. They keep to bare ground near paths."
+  },
+  {
+    "path": "Tools/Vale/Life/minds.py",
+    "title": "Claude and Codex as residents",
+    "packages": [],
+    "purpose": "Let the player's own command line tools speak for the seven residents, with memory, news and overheard conversations.",
+    "controls": "serve.py --provider minds, started by Play-Mac.sh or Play-Minds.ps1. --budget, --claude-model, --codex-model, --check and --forget.",
+    "example": "Tell Tom something, then stand near him and Maud and listen for it.",
+    "limits": "One line of up to 160 characters and one permitted action per reply. No tools, files or settings. Needs one signed-in tool."
+  },
+  {
     "path": "Tools/Vale/Hamlet/millfeed.py",
     "title": "Grain elevator and millstone",
     "packages": ["/Game/Vale/Hamlet/Millworks","/Game/Vale/Hamlet/Meshes/SM_WF_Mill_Interior","/Game/Vale/Hamlet/Meshes/SM_WF_Bearings"],

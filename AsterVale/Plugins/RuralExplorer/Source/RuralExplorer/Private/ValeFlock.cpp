@@ -166,6 +166,23 @@ void UValeFlock::Start(AValeWorld* InWorld)
         Hills.Num(),Flock.Num(),Rest.Num());
 }
 
+void UValeFlock::Listen()
+{
+    Company.Reset();
+    Bell=BIG_NUMBER;
+    const AValeWorld* Valley=Owner.Get();
+    bLived=Valley && Valley->Neighbours().Num()>0;
+    if (!bLived) return;
+    constexpr int32 Wren=FValeVillage::FirstPerson+Weirfold::Village::Shepherd;
+    Bell=float(Valley->SinceBell());
+    Shepherd=Valley->PersonAt(Wren);
+    for (int32 I=0; I<Valley->Folk(); ++I)
+    {
+        const FVector Foot=Valley->PersonAt(I);
+        if (I!=Wren && !Foot.IsZero()) Company.Add(Foot);
+    }
+}
+
 void UValeFlock::Steer(int32 Index,float Dt,const FValeState& State,const FVector& Player,float PlayerSpeed)
 {
     FAnimal& A=Flock[Index];
@@ -173,10 +190,25 @@ void UValeFlock::Steer(int32 Index,float Dt,const FValeState& State,const FVecto
     const FVector2D Centre(P.Centre),At(A.Position),Person(Player);
     const FVector2D FromPlayer=At-Person;
     const float Distance=FromPlayer.Size();
-    const float Alert=FMath::Clamp(315.f+.48f*PlayerSpeed,315.f,681.f)*A.Scale;
+    float Alert=FMath::Clamp(315.f+.48f*PlayerSpeed,315.f,681.f)*A.Scale;
+    // They know the shepherd. With her close by even a stranger may come nearer.
+    const bool bGuarded=bLived && FVector::DistSquared(Shepherd,A.Position)<FMath::Square(900.);
+    if (bGuarded) Alert*=.68f;
     const bool bNear=Distance<Alert && FMath::Abs(Player.Z-A.Position.Z)<300.;
     A.Alarm=FMath::Max(0.f,A.Alarm-Dt);
     A.Delay-=Dt;
+    // Villagers walk past every day. A ewe looks up and steps aside for them
+    // at a walk, without the alarm that spreads through the flock.
+    FVector2D FromWalker=FVector2D::ZeroVector;
+    double Walker=BIG_NUMBER;
+    for (const FVector& Foot:Company)
+    {
+        const FVector2D Gap=At-FVector2D(Foot);
+        if (Gap.SizeSquared()>=Walker*Walker || FMath::Abs(Foot.Z-A.Position.Z)>300.) continue;
+        Walker=Gap.Size();
+        FromWalker=Gap;
+    }
+    const bool bAside=!bNear && Walker<(bGuarded?140.:230.)*A.Scale;
     const bool bShelter=State.Rain>.56f || State.Daylight<.17f;
     if (bNear)
     {
@@ -189,6 +221,12 @@ void UValeFlock::Steer(int32 Index,float Dt,const FValeState& State,const FVecto
         // Roll along the enclosure instead of running through its wall.
         const double Sign=(Pivot|Side)>0.?1.:-1.;
         A.Goal=At+Away*345.+Side*(139.*Sign)+Pivot*.22;
+    }
+    else if (bAside)
+    {
+        A.Delay=0;
+        A.bSeeking=true;
+        A.Goal=At+FromWalker.GetSafeNormal()*185.+(Centre-At)*.14;
     }
     else if (A.Mother!=INDEX_NONE && FVector::DistSquared2D(A.Position,Flock[A.Mother].Position)>FMath::Square(246.))
     {
@@ -266,9 +304,13 @@ void UValeFlock::Steer(int32 Index,float Dt,const FValeState& State,const FVecto
     A.Gait=FMath::FInterpTo(A.Gait,FMath::Clamp(A.Speed/(84.f*A.Scale),0.f,1.f),Dt,11.f);
     const float Tempo=A.Speed/(A.Scale*FMath::Lerp(76.f,89.f,Ease((A.Speed/A.Scale-136.f)/70.f)));
     A.Phase=FMath::Frac(A.Phase+Tempo*Dt);
-    A.Attention=FMath::FInterpTo(A.Attention,Distance<749.f?1.f:0.f,Dt,4.f);
+    // Heads come up one after another when the bell strikes.
+    const bool bHeard=Bell>.12f+.09f*A.Tone && Bell<3.1f+.2f*A.Tone;
+    const bool bWatch=Walker<560. && Walker<Distance;
+    A.Attention=FMath::FInterpTo(A.Attention,Distance<749.f || bWatch || bHeard?1.f:0.f,Dt,4.f);
+    const FVector2D FromSight=bWatch?FromWalker:FromPlayer;
     A.Look=FMath::FInterpTo(A.Look,FMath::Clamp(float(FMath::UnwindDegrees(
-        FMath::RadiansToDegrees(FMath::Atan2(-FromPlayer.Y,-FromPlayer.X))-A.Heading)),-49.f,49.f),Dt,3.f);
+        FMath::RadiansToDegrees(FMath::Atan2(-FromSight.Y,-FromSight.X))-A.Heading)),-49.f,49.f),Dt,3.f);
     const bool bBrowse=Age>A.FinishCall+.41f && !bShelter && !bMoving && A.Alarm<=0 && A.Attention<.3f &&
         FMath::Sin(Age*.62f+A.Tone*2.2f)<.73f;
     A.Browse=FMath::FInterpConstantTo(A.Browse,bBrowse?1.f:0.f,Dt,bBrowse?.76f:1.9f);
@@ -476,6 +518,7 @@ void UValeFlock::Update(float Seconds,const FValeState& State,APlayerController*
     const FVector Camera=PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():Person;
     const float Speed=PC->GetPawn()->GetVelocity().Size2D();
     Age+=Seconds;
+    Listen();
 #if !UE_BUILD_SHIPPING
     static const bool bAudit=FParse::Param(FCommandLine::Get(),TEXT("ValeFlock"));
     const uint64 Before=bAudit?FPlatformTime::Cycles64():0;

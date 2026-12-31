@@ -79,11 +79,13 @@ The tight red binding can protect one extra sack in a poor, very wet harvest. Th
 | [ValeLife.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLife.cpp) | Unreal JSON saves, offline prediction, optional HTTP client and packaged checks |
 | [ValeWorld.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeWorld.cpp), [ValePeople.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValePeople.cpp) | Game lifecycle, walking routes, resident visuals, nearby encounters and replies |
 | [ValeExchange.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeExchange.cpp), [ValeLedger.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLedger.cpp), [ValeLedger.Hand.h](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLedger.Hand.h) | Physical stores, ford barrier and chalk lettering for the market board |
-| [bridge.cpp](bridge.cpp), [model.py](model.py) | C ABI and Python view of the same model, including its validated state schema |
-| [authority.py](authority.py), [serve.py](serve.py) | SQLite transactions, encounter deduplication, authentication and background decisions |
+| [ValeVillage.Model.h](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeVillage.Model.h) | The four neighbours, their day, their written lines and what they may agree to, shared with the server |
+| [bridge.cpp](bridge.cpp), [model.py](model.py) | C ABI and Python view of both models, including the validated state schema |
+| [authority.py](authority.py), [serve.py](serve.py) | SQLite transactions, encounter deduplication, authentication, background decisions and residents' memories |
 | [providers.py](providers.py) | Structured responses, retries and validation for server-side providers |
+| [minds.py](minds.py), [claude_client.py](claude_client.py), [codex_client.py](codex_client.py), [runner.py](runner.py) | Prompts and voices for the Claude and Codex command line tools, their two output formats and the restricted process they share |
 | [ValeResidentRushes.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeResidentRushes.cpp), [ValeResidentBundles.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeResidentBundles.cpp), [fen.py](fen.py) | Seasonal work, storage, moving hands and independent verification of both harvests |
-| [audit.py](audit.py), [bell.py](bell.py), [market.py](market.py), [fen.py](fen.py), [test_life.py](test_life.py), [measure.py](measure.py), [probe.py](probe.py) | Read-only forecasting, bridge chronology, trade decisions, seasonal harvests, regression tests, local timings and packaged integration check |
+| [audit.py](audit.py), [bell.py](bell.py), [market.py](market.py), [fen.py](fen.py), [test_life.py](test_life.py), [test_minds.py](test_minds.py), [measure.py](measure.py), [probe.py](probe.py) | Read-only forecasting, bridge chronology, trade decisions, seasonal harvests, regression tests, local timings and packaged integration check |
 
 [AValeWorld](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeWorld.cpp) calls `Life.Start(41729)` once. `Life.Start(5503)` uses another weather sequence for a new local save. Advance `Life.Tick(DeltaSeconds)` during play, read `Life.State()` and call `Life.Stop()` on teardown. `Nearby()` selects the closest visible resident within 3.15 m of the pawn's view, excluding people well behind the player. `Life.Greet(Index)` returns a local line displayed for seven seconds. `Life.TakeReply(Line)` supplies an optional follow-up including the speaker's name, displayed for eight seconds. [ExplorerConversation.cpp](../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ExplorerConversation.cpp) supplies the four local questions and a separate opt-in editor for hosted replies. Opening the panel or choosing a local question never triggers a provider request.
 
@@ -114,7 +116,9 @@ $life = "AsterVale\Tools\Vale\Life"
 & $python -B "$life\audit.py" --advance 1200 --trace 10
 ```
 
-The build tool hashes the shared header and bridge into the library name. Rerun it after edits. Generated libraries, test databases and the default authority database live in `AsterVale/Saved/ValeLife`. The command-line entry points disable Python bytecode writes to the source tree. On a full Mac checkout use Python 3.11+ with SQLite, ctypes and the Xcode C++ compiler. The standalone game needs only the UE plugin sources for this feature. Mac testing remains outstanding.
+The build tool hashes both shared headers and the bridge into the library name. Rerun it after edits. Generated libraries, test databases and the default authority database live in `AsterVale/Saved/ValeLife`. The command-line entry points disable Python bytecode writes to the source tree. On a full Mac checkout use Python 3.11+ with SQLite, ctypes and the Xcode C++ compiler. The minds provider and its tests also run on the Python 3.9 that comes with Xcode. The standalone game needs only the UE plugin sources for this feature.
+
+Run every portable test from this directory with `python3 -B -m unittest discover -p 'test_*.py'`. They use loopback, fictional streams and stand-in programs. None of them starts a real command line tool or calls a model.
 
 The audit example forecasts 20 real minutes without saving and follows event 10 back to the storm. Supply a `.json` checkpoint, `.json.bak` backup or SQLite path as the first argument to inspect that world without changing it. Compare two configurations by running `audit.py --seed 41729 --advance 9360 --limit 0` and repeating with seed `5503`. Both reuse the same settlement and code. At 08:20 on day four, seed 41729 yielded gauge 0.268, four farm sacks and 41 events. Six rush bundles were halfway dry. Seed 5503 yielded gauge 0.414, seven sacks and 48 events. Its cutters were still waiting for a suitable day.
 
@@ -210,7 +214,7 @@ The helper removes its temporary `ValeAnswerProbe.link` on exit. Only this test 
 & $python -B "$life\serve.py" --saved Play\AsterVale\Saved
 ```
 
-Launch `Play/AsterVale.exe -ValeServer` in another terminal. Use Ctrl+C to stop the server. It binds to a random port on 127.0.0.1 and creates a short-lived `Vale.link` with a random local bearer token in the chosen `--saved` directory. Keep that directory private. The server accepts authenticated JSON for sync, greeting and reply polling only. It owns the clock, encounters, action validation and a complete event history in `AsterVale/Saved/ValeLife/Weirfold.sqlite3`. Use `--database` to open an existing database elsewhere or select another settlement or seed. Run one authority per database.
+Launch `Play/AsterVale.exe -ValeServer` in another terminal. Use Ctrl+C to stop the server. It binds to a random port on 127.0.0.1 and creates a short-lived `Vale.link` with a random local bearer token in the chosen `--saved` directory. Keep that directory private. The server accepts authenticated JSON for sync, greeting and reply polling. The minds provider adds two commands, described below. It owns the clock, encounters, action validation and a complete event history in `AsterVale/Saved/ValeLife/Weirfold.sqlite3`. Use `--database` to open an existing database elsewhere or select another settlement or seed. Run one authority per database.
 
 A server world has its own cache named by world ID. The client predicts the same rules locally and syncs every ten seconds or upon an interaction. The opening poll waits for several frames so startup shader work can settle. Its HTTP timeout is eight seconds. Later requests have a two-second timeout. Gameplay continues while the client waits. A connected world keeps its own time through pauses. Server time advances lazily when the next request arrives, so nothing needs to run while the game is closed.
 
@@ -234,6 +238,39 @@ The same decision works on the optional authority. Add `--provider miller` to th
 
 Run `.\Vale.ps1 proof -Group Miller,MillServer -StopOnFailure` from the repository root to verify a preview, or add `-Editor` to check the editor game. Each pair uses a separate world. The offline check saves the promise, then follows a disposable continuation from 14 seconds before pickup. It checks that one pour carries nine loads up the belt, the stream stops and the stock changes once. The next process reopens the original promise and simulates one full day away. Both processes read the chalk beside the stone and take a photograph from the same spot. The server check reopens a private SQLite world and compares the two displayed replies with its accepted decisions. Both checks replay the intervening work, compare its actual time with the panel and match all saved state fields. `-Group Reply` tests the local riverbank fixture. None of these commands can start a live provider.
 
+### Claude and Codex as residents
+
+`--provider minds` lets the player's own Claude Code and Codex command line tools speak for all seven people. It needs no API key. [CODEX.md](CODEX.md) covers installing, signing in and starting a session.
+
+```bash
+python3 -B AsterVale/Tools/Vale/Life/serve.py --provider minds --check
+python3 -B AsterVale/Tools/Vale/Life/serve.py --provider minds --saved /path/to/AsterVale/Saved
+```
+
+| Voice | Speaks for |
+| --- | --- |
+| Claude | Iona, Nell, Wren and Maud |
+| Codex | Tom, Osric and Corin |
+
+When only one tool is installed it speaks for everybody. When a tool fails, the other answers in its place. A tool that reports a login problem or a usage limit then rests for ten minutes, and one that fails twice in a row rests for three.
+
+**This provider sends what the player types to Anthropic or OpenAI, under the player's own login.** It also sends a readable scene, that person's profile and their recent memories. The game's save, its session token and file paths are never included.
+
+**It also keeps conversations on this computer.** Each person's last twelve exchanges go into a `recollections` table in the authority's SQLite database, with the day, the time, the other speaker, what was heard and what was said. That is how residents remember a visitor and how news passes from one to the next. Start the server with `--forget` to empty the table. Other providers never create it. Typed words and replies appear in no other table and in no log.
+
+| Command | Fields besides `kind`, `world`, `id` and `version` | Effect |
+| --- | --- | --- |
+| `greet` | unchanged | The local line comes first, then the mind answers. The kernel still checks the suggested errand. |
+| `chat` | `person`, a neighbour's ID, and `words`, 0 to 240 characters | A neighbour answers and may agree to wait, follow, go to the square or go home. |
+| `overhear` | `people`, two different IDs | Two people talk for three or four turns. Only one exchange runs at a time. |
+| `watch` | none | Poll any of the three. |
+
+Each response then has a `minds` object with `status`, `voice`, `action` and `talk`. The status is `idle`, `thinking`, `spoken`, `busy`, `budget`, `signin`, `slow` or `failed`. `busy` means that another overheard exchange is running, four visitors' questions are already waiting or this minute's twelve calls are used. `budget` covers the server's daily limit and a tool's own usage limit. A tool's own message is never passed on. `chat` and `overhear` are idempotent per token and leave the kernel alone. Finished words stay available for an hour, since a paused game does not poll.
+
+The link file carries `minds: true` and a `voices` map from each ID to `Claude` or `Codex`. Every other mode leaves both keys out and refuses `chat` and `overhear`.
+
+The daily budget is 160 calls by default and `--budget` accepts 0 to 300. Every call counts, including one that fails and the second call when the other tool steps in. Two worker threads take the calls. An overheard exchange queues one turn at a time, so a visitor's question waits for a single turn at most. Overheard talk also stops at three quarters of the daily budget and at eight calls a minute. The rest is kept for the visitor.
+
 ### Optional reasoning
 
 For the [preset-only Codex adapter](CODEX.md), the authority signals `preset:true`. With explicit opt-in, an ordinary E or X greeting can prompt that adapter. The T panel keeps its four local topics without a text editor.
@@ -248,7 +285,7 @@ With a live connection, the server's link includes a `reasoning` capability flag
 
 The adapter uses the [OpenAI Responses structured format](https://developers.openai.com/api/docs/guides/structured-outputs) or [Claude Messages structured format](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) with [Anthropic API version 2026-10-21](https://platform.claude.com/docs/en/api/versioning). It has no tools or access to the project. Its only output is a bounded plain line and a permitted action. Roles determine whether the resident may deliver grain by cart or on foot, grind, inspect the bank, meet a neighbour or continue. Changes are checked again against the current meeting and conditions before scheduling and at completion. A proposal over 60 real seconds old is refused. Player inventory always requires a deliberate local interaction.
 
-One worker processes at most four pending turns. Each external attempt reserves one slot in SQLite, including the one allowed retry. The limits are four attempts per minute and twelve per rolling day by default. Change the latter with `--budget`. Requests have a five-second socket timeout and a 512-token output cap. An in-memory cache holds up to 64 exact responses for five minutes. The database retains approved action names and outcomes, without dialogue or raw prompts. Missing credentials, refusals, malformed output, budget exhaustion and outages leave the local response in place. The regression suite uses simulated provider responses and a real, deliberately unresponsive loopback socket. It verifies both failed attempts consume budget while an unrelated delivery can proceed. Nothing leaves the machine during these tests. Live requests need actual provider credentials.
+For the API adapters and the preset Codex adapter, one worker processes at most four pending turns. Each external attempt reserves one slot in SQLite, including the one allowed retry. The limits are four attempts per minute and twelve per rolling day by default. Change the latter with `--budget`. Requests have a five-second socket timeout and a 512-token output cap. An in-memory cache holds up to 64 exact responses for five minutes. The database retains approved action names and outcomes, without dialogue or raw prompts. Missing credentials, refusals, malformed output, budget exhaustion and outages leave the local response in place. The regression suite uses simulated provider responses and a real, deliberately unresponsive loopback socket. It verifies both failed attempts consume budget while an unrelated delivery can proceed. Nothing leaves the machine during these tests. Live requests need actual provider credentials.
 
 ## Reuse and measurements
 

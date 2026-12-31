@@ -42,6 +42,7 @@ void AValeWorld::TickSignals()
         StrikeTime=Now;
         NextStrike=Now+1.66;
         TownSound::Play(this,Bell->GetActorLocation(),TownSound::ECue::FloodBell,.89f);
+        Nature.Startle(Bell->GetActorLocation(),26000.f);
         --Chimes;
         UE_LOG(LogTemp,Display,TEXT("Vale bronze chime. Ford %s, %d strikes left"),S.bFordClosed?TEXT("closed"):TEXT("open"),Chimes);
     }
@@ -63,6 +64,11 @@ void AValeWorld::TickSignals()
             Pull->SetActorLocation(Point);
         }
     }
+}
+
+double AValeWorld::SinceBell() const
+{
+    return GetWorld() ? GetWorld()->GetTimeSeconds()-StrikeTime : 100.;
 }
 
 FName AValeWorld::NearbySignal() const

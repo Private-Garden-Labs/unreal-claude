@@ -51,6 +51,21 @@ class Workstation(unittest.TestCase):
         with self.assertRaises(ValueError):
             Codex("model-from-client")
 
+    @unittest.skipIf(os.name == "nt", "The stand-in tool is a script")
+    def test_closing_the_authority_ends_a_running_tool(self):
+        # The tool has its own session, so Ctrl+C in the terminal never reaches it.
+        import sys
+        self.binary.write_text(f"#!{sys.executable} -ISB\nimport time\ntime.sleep(30)\n")
+        auth = Authority(self.root / "world.sqlite3", self.provider)
+        try:
+            auth.handle(dict(kind="greet", world=auth.guid, version=auth.kernel.version, id="a" * 32,
+                             person="nell", reason=True, words=""))
+            time.sleep(.3)
+        finally:
+            began = time.monotonic()
+            auth.close()
+        self.assertLess(time.monotonic() - began, 5)
+
     def test_failed_probe_exposes_categories_only(self):
         from codex_client import CliExit, event_summary
         raw = b'{"type":"warning","message":"private"}\n{"type":"private"}\n{"type":"item.completed","item":{"type":"secret"}}'
@@ -113,7 +128,7 @@ class Workstation(unittest.TestCase):
 
     def test_empty_scratch_deadline_and_minimal_environment(self):
         with patch.dict(os.environ, OPENAI_API_KEY="dummy", ANTHROPIC_API_KEY="dummy", CODEX_HOME="unused"):
-            with patch("codex_client.subprocess.Popen") as popen:
+            with patch("runner.subprocess.Popen") as popen:
                 worker = popen.return_value.__enter__.return_value
                 worker.stdout.read.return_value = REPLY
                 worker.wait.return_value = 0

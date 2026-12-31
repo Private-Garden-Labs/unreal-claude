@@ -6,6 +6,11 @@ from build_kernel import library_path
 FIELD = CFUNCTYPE(None, c_char_p, c_char_p, c_int, c_int, c_int)
 EMIT = CFUNCTYPE(None, *([c_int] * 7))
 AWAY_LIMIT = 14 * 86400
+# The order of Village::Scene and Village::Deed in ValeVillage.Model.h.
+SCENE = ("day", "minute", "rain", "river", "closed", "debris", "bridge", "flour")
+DEEDS = ("sleep", "rest", "tend", "fish", "mend", "sell", "bake", "work", "draw", "watch", "eat",
+         "shelter", "follow", "wait")
+SEASONS = ("spring", "summer", "autumn", "winter")
 PLACES = ("home", "field", "mill", "bank", "market", "crossing", "bridge", "Snipe Fen", "Greenbank frame")
 
 
@@ -24,8 +29,13 @@ class Kernel:
         self.lib.market.argtypes = [POINTER(c_int), c_int, POINTER(c_int)]
         self.lib.describe.argtypes = [POINTER(c_int), c_int, c_int, POINTER(c_int)]
         self.lib.change.argtypes = [POINTER(c_int), c_int, c_int, c_int, c_int, c_int, EMIT]
+        self.lib.neighbour.argtypes = [c_int, c_int]
+        self.lib.neighbour_age.argtypes = self.lib.season.argtypes = [c_int]
+        self.lib.wish.argtypes = self.lib.spot.argtypes = [c_int]
+        self.lib.errand.argtypes = [POINTER(c_int), c_int, POINTER(c_int)]
         for fn in (self.lib.profile, self.lib.action, self.lib.story, self.lib.describe, self.lib.change,
-                   self.lib.market, self.lib.decision):
+                   self.lib.market, self.lib.decision, self.lib.neighbour, self.lib.wish, self.lib.spot,
+                   self.lib.errand):
             fn.restype = c_char_p
         self.defaults, self.bounds = {}, {}
 
@@ -46,15 +56,27 @@ class Kernel:
         self.words = c_int * len(self.defaults)
         self.schemas = {self.first_version: self.first_keys, self.previous_version: self.previous_keys,
                         self.version: tuple(self.defaults)}
-        self.profiles = {}
-        while self.lib.profile(len(self.profiles), 0):
-            keys = ("id", "name", "role", "home", "voice", "goal")
-            data = {k: self.lib.profile(len(self.profiles), i).decode() for i, k in enumerate(keys)}
-            self.profiles[data["id"]] = data
+        self.profiles = self._people(self.lib.profile)
         self.ids = tuple(self.profiles)
+        # They hold no goods and are never part of a snapshot or a command
+        # to the kernel. The game numbers them after its three residents.
+        self.neighbours = self._people(self.lib.neighbour)
+        self.wishes = self._strings(self.lib.wish)
+        self.spots = self._strings(self.lib.spot)
+        self.wish_minutes = self.lib.wish_minutes()
+        if self.lib.deeds() != len(DEEDS):
+            raise SystemExit("Update DEEDS in model.py to match ValeVillage.Model.h.")
         self.actions = self._strings(self.lib.action)
         self.stories = self._strings(self.lib.story)
         self.decisions = self._strings(self.lib.decision)
+
+    @staticmethod
+    def _people(lookup):
+        keys, people = ("id", "name", "role", "home", "voice", "goal"), {}
+        while lookup(len(people), 0):
+            data = {k: lookup(len(people), i).decode() for i, k in enumerate(keys)}
+            people[data["id"]] = data
+        return people
 
     @staticmethod
     def _strings(lookup):
@@ -204,4 +226,46 @@ class Kernel:
             "memory": self.stories[state[person + ".memory"]],
             "local": local,
             "permitted": [a for i, a in enumerate(self.actions) if allowed & (1 << i)],
+        }
+
+    def _sky(self, state):
+        """Day, minute, rain and temperature. They are the same for everybody."""
+        values = self._pack(state)
+        info = (c_int * 7)()
+        if self.lib.describe(values, len(values), 0, info) is None:
+            raise ValueError("Invalid snapshot")
+        return info[0], info[1], info[3], info[4]
+
+    def scene(self, state):
+        """The public facts that decide a neighbour's day."""
+        day, minute, rain, _ = self._sky(state)
+        return dict(zip(SCENE, (day, minute, rain, state["river"], state["closed"], state["debris"],
+                                int(state["bridge.opened"] > 0), state["flour"])))
+
+    def errand(self, scene, person):
+        """Where the shared routine puts this neighbour, and what they may agree to."""
+        info = (c_int * 4)()
+        task = self.lib.errand((c_int * len(SCENE))(*(scene[key] for key in SCENE)),
+                               tuple(self.neighbours).index(person), info)
+        if task is None:
+            raise ValueError("Invalid scene")
+        until, spot, deed, allowed = info
+        return dict(until=until, spot=self.spots[spot], deed=DEEDS[deed], task=task.decode(),
+                    wishes=[w for i, w in enumerate(self.wishes) if allowed & (1 << i)])
+
+    def season(self, day):
+        return SEASONS[self.lib.season(day)]
+
+    def observe_neighbour(self, state, person):
+        """The same shape as observe(), limited to what this neighbour can see or hear."""
+        scene = self.scene(state)
+        now = self.errand(scene, person)
+        until = min(now["until"], 1439)
+        return {
+            "identity": self.neighbours[person],
+            "age": self.lib.neighbour_age(tuple(self.neighbours).index(person)), "day": scene["day"],
+            "hour": f"{scene['minute'] // 60:02}:{scene['minute'] % 60:02}", "place": now["spot"],
+            "activity": now["task"], "deed": now["deed"], "until": f"{until // 60:02}:{until % 60:02}",
+            "rain": scene["rain"] / 1000, "temperature_c": self._sky(state)[3] / 10,
+            "ford_closed": bool(scene["closed"]), "permitted": now["wishes"],
         }

@@ -231,6 +231,7 @@ void AValeWorld::WeatherTick(float Seconds)
     }
     for (auto& Lamp:Lamps)
         if (Lamp.IsValid()) Lamp->SetVisibility(Altitude<6.f);
+    Hearths.Update(.27f,Altitude);
     // Narrow windows leave little room for indirect sky samples. Match
     // the local, wall-bounded fill to the sky over each occupied room.
     const float RoomLight=FMath::SmoothStep(-3.f,23.f,Altitude)*(.26f+.74f*Diffuse);

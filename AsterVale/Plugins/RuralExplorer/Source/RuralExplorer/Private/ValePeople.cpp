@@ -349,7 +349,16 @@ void AValeWorld::MovePeople(float Seconds)
         const bool bOnShift=I==1 && (Body->Unloading() || (Data.MillDueMinute!=INDEX_NONE &&
             Data.People[I].Work==EValeWork::Grind && Data.People[I].SecondsLeft<=8.f));
         const bool bEngaged=!bOnShift && (I==TalkPartner || (I==Speaker && Distance2<FMath::Square(520.)));
-        const bool bSpeak=(I==Speaker && bEngaged) || (bTrading && I==Data.MarketSpeaker);
+        // With neighbours about, people also notice one another, the bell and
+        // the rain. An empty village asks for none of it.
+        const FValeVillage::FRegard Manner=Village.Regard(I);
+        const bool bFree=!bTrading && !bOnShift && !bEngaged && !Body->Unloading() && !Body->Collecting() && !Body->Asleep();
+        const bool bChat=bFree && Manner.bChat;
+        const bool bHeed=bChat || (bFree && (Manner.bNod || Manner.bBell));
+        const EValeWork Task=Data.People[I].Work;
+        const bool bCraft=Task==EValeWork::Bind || Task==EValeWork::Sound || Task==EValeWork::Sift ||
+            Task==EValeWork::Cut || Task==EValeWork::Weave || Task==EValeWork::Grind;
+        const bool bSpeak=(I==Speaker && bEngaged) || (bTrading && I==Data.MarketSpeaker) || (bChat && Manner.bSpeaking);
         const FVector Eye=Player->GetPawn()->GetPawnViewLocation();
         const bool bLook=Body->TurnToVisitor(Eye,bEngaged,Dt);
         if (const FPlace* Mill=Places.Find(TEXT("Mill")))
@@ -365,7 +374,7 @@ void AValeWorld::MovePeople(float Seconds)
         // Give the carrier room to straighten before both leave for the mill.
         const bool bYielding=I==1 && W.Node==TEXT("Market") && W.Destination==TEXT("Mill") &&
             Walkers[0].Mesh.IsValid() && CastChecked<UValeResidentMesh>(Walkers[0].Mesh.Get())->Collecting();
-        const bool bWalk=!bYielding && !bEngaged && !bSpeak && !Body->Asleep() && !Body->Collecting() &&
+        const bool bWalk=!bYielding && !bEngaged && !bSpeak && !bChat && !Body->Asleep() && !Body->Collecting() &&
             (bDock?Body->DockWalk():!W.Route.IsEmpty());
         if (bWalk!=W.bMoving)
         {
@@ -373,6 +382,9 @@ void AValeWorld::MovePeople(float Seconds)
             W.Mesh->SetPlayRate(bWalk?Body->GaitRate():1.f);
             W.bMoving=bWalk;
         }
+        const float Haste=bDock?1.f:Manner.Hurry;
+        if (bWalk && Village.Num() && FMath::Abs(W.Mesh->GetPlayRate()-Haste*Body->GaitRate())>.01f)
+            W.Mesh->SetPlayRate(Haste*Body->GaitRate());
         FVector Facing=FVector::ZeroVector;
         if (bWalk)
         {
@@ -393,7 +405,7 @@ void AValeWorld::MovePeople(float Seconds)
                 bPassing=bDepart ? Side<-2. : Side>2.;
                 if (bPassing) Goal=Bend;
             }
-            const double Travel=(132.+I*5.)*Dt;
+            const double Travel=(132.+I*5.)*Dt*Haste;
             Facing=(Goal-P).GetSafeNormal2D();
             const double D=FVector::Dist2D(P,Goal);
             P=FMath::Lerp(P,Goal,FMath::Min(1.,Travel/FMath::Max(D,.001)));
@@ -408,6 +420,7 @@ void AValeWorld::MovePeople(float Seconds)
             const int32 Partner=I==Data.MarketSpeaker?Data.MarketListener:Data.MarketSpeaker;
             Facing=(ResidentAt(Partner)-P).GetSafeNormal2D();
         }
+        else if (bChat && !(bCraft && W.Route.IsEmpty())) Facing=(Manner.Eye-P).GetSafeNormal2D();
         else if (bLook && bEngaged) Facing=Toward.GetSafeNormal2D();
         else if (I<2 && W.Node==TEXT("Mill") && W.Route.IsEmpty() && Walkers.IsValidIndex(1) &&
                  Walkers[1-I].Node==TEXT("Mill") && Walkers[1-I].Route.IsEmpty() && Distance2>FMath::Square(315.))
@@ -433,8 +446,10 @@ void AValeWorld::MovePeople(float Seconds)
         if (!Facing.IsNearlyZero())
             W.Mesh->SetWorldRotation(FMath::RInterpConstantTo(W.Mesh->GetComponentRotation(),
                 FRotator(0,Facing.Rotation().Yaw-90.,0),Dt,bTrading?174.f:(I==1?112.f:143.f)));
-        Body->Act(Data,Dt,FMath::Sqrt(Distance2),Eye,!bWalk && W.Route.IsEmpty() && W.Node==Target,
-                  bWalk,bTrading,bSpeak,bEngaged,W.Node==ValeResidents::Bedside(I),bWalk?&Hit:nullptr);
+        // A nod is the start of a sentence that nobody needs to finish.
+        Body->Act(Data,Dt,FMath::Sqrt(Distance2),bHeed?Manner.Eye:Eye,!bWalk && W.Route.IsEmpty() && W.Node==Target,
+                  bWalk,bTrading,bSpeak || (bHeed && !bChat && Manner.bNod),bEngaged || (bHeed && !Manner.bFresh),
+                  W.Node==ValeResidents::Bedside(I),bWalk?&Hit:nullptr);
     }
 #if !UE_BUILD_SHIPPING
     if (Observer.Case!=INDEX_NONE) WitnessMarket(Seconds);
@@ -447,86 +462,6 @@ void AValeWorld::MovePeople(float Seconds)
             Farmer->ReviewHarvest(*this,Life,*Player.Get(),Seconds,FenChapter);
     }
 #endif
-}
-
-FVector AValeWorld::ResidentAt(int32 Index) const
-{
-    return Walkers.IsValidIndex(Index) && Walkers[Index].Mesh.IsValid() ?
-        Walkers[Index].Mesh->GetComponentLocation() : FVector::ZeroVector;
-}
-
-int32 AValeWorld::Nearby() const
-{
-    if (!Player.IsValid() || !Player->GetPawn()) return INDEX_NONE;
-    const APawn* Pawn=Player->GetPawn();
-    const FVector Here=Pawn->GetPawnViewLocation();
-    int32 Found=INDEX_NONE;
-    double Best=315.;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(ValeTalk),false,Pawn);
-    for (int32 I=0; I<Walkers.Num(); ++I)
-    {
-        if (!Walkers[I].Mesh.IsValid() || CastChecked<UValeResidentMesh>(Walkers[I].Mesh.Get())->Asleep()) continue;
-        const FVector Head=ResidentAt(I)+FVector(0,0,146);
-        const FVector D=Head-Here;
-        if (D.Size()>=Best || D.GetSafeNormal2D().Dot(Player->GetControlRotation().Vector())<-.26) continue;
-        if (GetWorld()->LineTraceTestByChannel(Here,Head,ECC_Visibility,Query)) continue;
-        Best=D.Size();
-        Found=I;
-    }
-    return Found;
-}
-
-FText AValeWorld::Hint() const
-{
-    if (!Reply.IsEmpty()) return FText::FromString(Reply);
-    // Stay audible at conversational distance. E, X and T remain live, and
-    // a deliberate interaction immediately takes precedence over the exchange.
-    if (!MarketCaption.IsEmpty() && TalkPartner==INDEX_NONE) return FText::FromString(MarketCaption);
-    const int32 At=Nearby();
-    if (!State().People.IsValidIndex(At))
-    {
-        FName Signal=NearbySignal();
-        if (Signal.IsNone())
-        {
-            if (Edge>0 && Player.IsValid() && Player->GetPawn())
-            {
-                const FVector Foot=Player->GetPawn()->GetActorLocation();
-                const FString Harvest=FValeRushScene::At(State(),Foot);
-                if (!Harvest.IsEmpty()) return FText::FromString(Harvest);
-                const FVector AtEdge=Foot.GetAbs();
-                if (FMath::Max(AtEdge.X,AtEdge.Y)>Edge-425.)
-                    return FText::FromString(TEXT("Edge of the Aster Vale survey"));
-            }
-            return FText::GetEmpty();
-        }
-        const TCHAR* Action=Signal==TEXT("Tower") ? TEXT("Ring the warning bell") :
-            Signal==TEXT("Tally") ? TEXT("Read the corn exchange book") :
-            Signal==TEXT("OldBell") ? TEXT("Read the keystone") :
-              Signal==TEXT("Orchard") || Signal==TEXT("Masons") ? TEXT("Read the old toll stone") :
-            Signal==TEXT("Summit") || Signal==TEXT("Tarn") ? TEXT("Read the survey disc") : TEXT("Read the water gauge");
-        return FText::FromString(FString::Printf(TEXT("E   /   X     %s"),Action));
-    }
-    if (At==2 && State().Rush.bCanMark && Walkers[At].Node==TEXT("RushNest") &&
-        !Walkers[At].bMoving && Walkers[At].Route.IsEmpty())
-        return FText::FromString(TEXT("E   /   X     Mark the nesting strip with Nell before 17:30   ·   T   Ask"));
-    const FValeResident& Who=State().People[At];
-    return FText::FromString(FString::Printf(TEXT("E   /   X     Speak with %s   ·   %s     T   Ask"),*Who.Name,*Who.Activity));
-}
-
-bool AValeWorld::Interact()
-{
-    const int32 At=Nearby();
-    if (!State().People.IsValidIndex(At)) return ReadSignal(NearbySignal());
-    const FString Name=State().People[At].Name;
-    const bool bMark=At==2 && State().Rush.bCanMark && Walkers[At].Node==TEXT("RushNest") &&
-        !Walkers[At].bMoving && Walkers[At].Route.IsEmpty();
-    const FString Line=bMark ? Life.MarkRushes() : Life.Greet(At);
-    Speaker=At;
-    TalkUntil=GetWorld()->GetTimeSeconds()+7;
-    Reply=Name+TEXT("    ")+Line;
-    UE_LOG(LogTemp,Display,TEXT("Vale encounter %s meetings %d grain carried %d"),
-        *Name, State().People[At].Meetings, State().bCarryingGrain);
-    return true;
 }
 
 #if !UE_BUILD_SHIPPING

@@ -111,6 +111,10 @@ Keep this a standalone Windows exploration game. The user launches
   viewpoints. The gallery and catalogue are local reports in
   `AsterVale/Saved/Vale`. Refresh the registry, package audit, catalogue
   and `PROGRESS.md` when their inputs change.
+- `Play-Mac.sh` and `Play-Minds.ps1` let the player's own Claude and Codex
+  command line tools answer for residents. Builds, tests and proofs must never
+  call either tool. A live check needs the user's request. The neighbours in
+  `ValeVillage.Model.h` hold no goods and stay out of the kernel and its saves.
 - Never store service credentials in the client or package. Keep provider
   requests opt-in and server-side. The current offline simulation and the
   optional authority share the same validated state model.

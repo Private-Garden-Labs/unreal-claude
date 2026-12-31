@@ -6,6 +6,9 @@
 #include "ValeMeadow.h"
 #include "ValeMillDrive.h"
 #include "ValeShelter.h"
+#include "ValeVillage.h"
+#include "ValeHearths.h"
+#include "ValeNature.h"
 #include "ValeWorld.generated.h"
 
 class APlayerController;
@@ -50,7 +53,22 @@ public:
     int32 Nearby() const;
     FVector ResidentAt(int32 Index) const;
 
+    // One index for everyone. 0 to 2 are the kernel's residents and the
+    // neighbours follow from FValeVillage::FirstPerson.
+    int32 Folk() const { return State().People.Num()+Village.Num(); }
+    int32 NearbyPerson() const;
+    FString PersonId(int32 Person) const;
+    FString PersonName(int32 Person) const;
+    FString PersonActivity(int32 Person) const;
+    FVector PersonAt(int32 Person) const;
+    const FValeVillage& Neighbours() const { return Village; }
+    // Seconds since the bronze bell last struck.
+    double SinceBell() const;
+
 private:
+    friend class FValeVillage;
+    friend class FValeHearths;
+    friend class FValeNature;
 #if !UE_BUILD_SHIPPING
     friend class UExplorerViewport;
 #endif
@@ -145,6 +163,21 @@ private:
     int32 Speaker = INDEX_NONE;
     int32 TalkPartner = INDEX_NONE;
     FString MarketCaption;
+    FValeVillage Village;
+    FValeHearths Hearths;
+    FValeNature Nature;
+    // Two people talking to each other within earshot of the visitor. The
+    // talk code writes it. Movement reads it to turn and gesture.
+    struct FOverheard
+    {
+        int32 Speaker = INDEX_NONE, Listener = INDEX_NONE;
+        FString Line;
+        double Until = 0.;
+    } Overheard;
+    void ListenIn(float Seconds);
+    // Spoken words and the exchange in earshot. ValeTalk.cpp owns both.
+    friend struct FValeParley;
+    FValeParley Parley;
 #if !UE_BUILD_SHIPPING
     struct FMarketObserver
     {

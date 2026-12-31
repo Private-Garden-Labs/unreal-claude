@@ -46,7 +46,9 @@ void AValeWorld::BeginPlay()
     bStarted = true;
     bClosed = State().bFordClosed;
     BindPeople();
+    Village.Start(*this);
     BindEnvironment();
+    Hearths.Start(*this,Lamps);
     UE_LOG(LogTemp,Display,TEXT("VALE_FITTINGS drives %d pit wheels %d roof pitches %d"),
         Drives.Num(),PitWheels.Num(),RainCover.Panels());
     WeatherTick(0.f);
@@ -55,6 +57,7 @@ void AValeWorld::BeginPlay()
     Pressure=Meadow.Start(*GetWorld());
     Swifts=NewObject<UValeSwifts>(this);
     Swifts->Start(this);
+    Nature.Start(*this);
     UE_LOG(LogTemp, Display, TEXT("Aster Vale day %d at %.2fh, %d residents, %d links, stage %.3f, rain %.2f"),
         State().Day,State().Hour,Walkers.Num(),Places.Num(),State().River,State().Rain);
 }
@@ -101,6 +104,9 @@ void AValeWorld::EndPlay(const EEndPlayReason::Type Reason)
     for (auto& Drive : Drives) Drive.Stop();
     for (auto& Pit : PitWheels)
         if (Pit.IsValid()) Pit->DestroyComponent();
+    Nature.Stop();
+    Hearths.Stop();
+    Village.Stop();
     Meadow.Stop();
     if (bStarted) Life.Stop();
     bStarted = false;
@@ -132,11 +138,14 @@ void AValeWorld::Tick(float Seconds)
         TalkUntil = GetWorld()->GetTimeSeconds() + 8;
     }
     TickSignals();
+    ListenIn(Seconds);
     MovePeople(Seconds);
+    Village.Update(Seconds);
     WeatherTick(Seconds);
     if (Flock) Flock->Update(Seconds,State(),Player.Get());
     if (Pressure) TouchMeadow(Seconds);
     if (Swifts) Swifts->Update(Seconds,State(),Player.Get());
+    Nature.Update(Seconds);
 }
 
 bool AValeWorld::StopPose(UWorld* World, int32 Stop, FTransform& Pose, FString& Caption)

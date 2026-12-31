@@ -141,6 +141,6 @@ if ($Bounce) {
     $want=if ($Test -match 'ValeWeather') { 9 } elseif ($Test -match 'ValeTour') { 8 } elseif ($Test -match 'ValeChamber') { 5 } elseif ($Test -match 'ValeFlock') { 2 } else { 1 }
     if ($clips.Count -ne $want) { throw "Expected $want fresh game mixes, got $($clips.Count). See $log" }
 }
-if ($Test -match 'Vale(Tour|Check|View|Profile|Aerial|Reaches|Scenery|Chamber|Social|Paths|Hike|Bicycle|Weather|Story|Heritage|Bridge|Fen|RiverCheck|Market|Drowned|Flock|Swifts|Shelter|Belfry|Workers|AnswerCheck|Miller)') {
+if ($Test -match 'Vale(Tour|Check|View|Profile|Aerial|Reaches|Scenery|Chamber|Social|Paths|Hike|Bicycle|Weather|Story|Heritage|Bridge|Fen|RiverCheck|Market|Drowned|Flock|Swifts|Shelter|Belfry|Workers|AnswerCheck|Miller|Village)') {
     & "$PSScriptRoot\Check-Review.ps1" -Session $session
 }

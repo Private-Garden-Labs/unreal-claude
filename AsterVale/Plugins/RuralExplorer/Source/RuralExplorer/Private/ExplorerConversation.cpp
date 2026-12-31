@@ -7,6 +7,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 
 bool AValeWorld::CanAsk() const
@@ -16,7 +17,19 @@ bool AValeWorld::CanAsk() const
 
 bool AValeWorld::Ask(int32 Index, const FString& Words)
 {
-    if (Index != TalkPartner || Index != Nearby() || !State().People.IsValidIndex(Index)) return false;
+    if (Index != TalkPartner || !FValeParley::InReach(*this, Index)) return false;
+    if (Life.HasMinds())
+    {
+        // The answer comes in the person's own voice. Leave their local line
+        // unsaid, since it would sound like a reply to something else.
+        FString Unsaid;
+        if (!(Index >= FValeVillage::FirstPerson ? Life.Chat(Index, Words) : Life.Ask(Index, Words, Unsaid))) return false;
+        Parley.Remember(Index, Words, FString(), true);
+        Reply.Reset();
+        Speaker = INDEX_NONE;
+        return true;
+    }
+    if (!State().People.IsValidIndex(Index)) return false;
     FString Line;
     const bool bSent = CanDiscussMill(Index) &&
         Words.Equals(FValeLife::SampleQuestion, ESearchCase::CaseSensitive) ?
@@ -229,6 +242,16 @@ static FString Answer(const FValeState& World, const FValeResident& Who, int32 C
                        : TEXT("We have. I look out for familiar faces when I'm making my rounds.");
 }
 
+// The four topics for anyone in the valley. A neighbour's words come from
+// the shared village model.
+static FString Answer(const AValeWorld& World, int32 Person, int32 Choice)
+{
+    if (World.State().People.IsValidIndex(Person)) return Answer(World.State(), World.State().People[Person], Choice);
+    const int32 Local = Person - FValeVillage::FirstPerson;
+    if (Local < 0 || Local >= World.Neighbours().Num()) return {};
+    return UTF8_TO_TCHAR(Weirfold::Village::Answer(Local, Choice, World.Neighbours().Scene()));
+}
+
 static const FSlateBrush* Panel()
 {
     static const FSlateRoundedBoxBrush Surface(Alpha(Pine, .963f), 12.f);
@@ -256,9 +279,24 @@ public:
         Client = Owner;
         Valley = Local;
         Index = Partner;
-        const auto& Who = Local->State().People[Index];
-        const FString Details = Who.Job.ToUpper() + TEXT("    ·    ") + Who.Home.ToUpper();
-        bHosted = Local->CanAsk();
+        FString Job, Home;
+        if (Local->State().People.IsValidIndex(Index))
+        {
+            Job = Local->State().People[Index].Job;
+            Home = Local->State().People[Index].Home;
+        }
+        else
+        {
+            const int32 Next = Index - FValeVillage::FirstPerson;
+            Job = Local->Neighbours().At(Next).Job;
+            Home = UTF8_TO_TCHAR(Weirfold::Village::Folk[Next].Home);
+        }
+        const FString Name = Local->PersonName(Index);
+        const FString Details = Job.ToUpper() + TEXT("    ·    ") + Home.ToUpper();
+        int32 Space;
+        First = Name.FindChar(TEXT(' '), Space) ? Name.Left(Space) : Name;
+        bHosted = Hosted();
+        bMinds = bHosted && FValeParley::Life(*Local).HasMinds();
         bMill = Local->CanDiscussMill(Index);
 #if !UE_BUILD_SHIPPING
         bPresetReview = FParse::Param(FCommandLine::Get(),TEXT("ValeAnswerCheck"));
@@ -289,11 +327,25 @@ public:
                             ]
                         ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 3)
-                        [ Label(Who.Name, 33, Linen, "Light") ]
+                        [ Label(Name, 33, Linen, "Light") ]
                         + SVerticalBox::Slot().AutoHeight()
-                        [ SAssignNew(ActivityText, STextBlock).Text(FText::FromString(Who.Activity)).Font(Font(15)).ColorAndOpacity(Sage) ]
+                        [
+                            SNew(SHorizontalBox)
+                            + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                            [ SAssignNew(ActivityText, STextBlock).Text(FText::FromString(Local->PersonActivity(Index)))
+                                .Font(Font(15)).ColorAndOpacity(Sage) ]
+                            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0, 0, 0)
+                            [ SAssignNew(VoiceText, STextBlock).Font(Font(12)).ColorAndOpacity(Alpha(Sage, .72f))
+                                .Visibility(EVisibility::Collapsed) ]
+                        ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 17, 0, 3)
                         [ Divider() ]
+                        + SVerticalBox::Slot().AutoHeight()
+                        [
+                            SNew(SBox).MaxDesiredHeight(96)
+                            [ SAssignNew(Past, SScrollBox).ScrollBarVisibility(EVisibility::Collapsed)
+                                .Visibility(EVisibility::Collapsed) ]
+                        ]
                         + SVerticalBox::Slot().AutoHeight()
                         [
                             SNew(SBox).MinDesiredHeight(134).VAlign(VAlign_Center).Padding(FMargin(0, 12, 0, 15))
@@ -307,7 +359,6 @@ public:
                             SAssignNew(FollowUpHint, STextBlock).Visibility(EVisibility::Collapsed)
                                 .Font(Font(14)).ColorAndOpacity(Sage).WrapTextAt(468)
                                 .Margin(FMargin(0, 0, 0, 12))
-                                .Text(FText::FromString(TEXT("Just a greeting this time. Try a question below.")))
                         ]
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 9)
                         [ Label(TEXT("LOCAL TOPICS"), 12, Sage, "Bold", 110) ]
@@ -322,6 +373,9 @@ public:
         ];
         Select(0);
         Mode();
+        // Coming back while they are still thinking picks up the same question.
+        if (bMinds && FValeParley::Life(*Local).ThinkingOf(Index)) Wait();
+        Recall();
         SetRenderOpacity(.2f);
     }
 
@@ -367,21 +421,30 @@ public:
         if (Age < .35f) SetRenderOpacity(FMath::Clamp(.2f + Age*6.4f, .2f, 1.f));
         if (Now < NextCheck) return;
         NextCheck = Now + .125;
-        if (!Valley.IsValid() || Valley->Nearby() != Index || !Valley->State().People.IsValidIndex(Index))
+        // Someone else may pass closer by. The conversation stays with the
+        // person it began with until they are out of reach.
+        if (!Valley.IsValid() || Index >= Valley->Folk() || !FValeParley::InReach(*Valley, Index))
         {
             Leave();
             return;
         }
-        if (bHosted != Valley->CanAsk() || bMill != Valley->CanDiscussMill(Index))
+        if (bWaiting) Progress(Now);
+        const bool bNowHosted = Hosted();
+        const bool bNowMinds = bNowHosted && FValeParley::Life(*Valley).HasMinds();
+        if (bHosted != bNowHosted || bMinds != bNowMinds || bMill != Valley->CanDiscussMill(Index))
         {
-            bHosted = Valley->CanAsk();
+            bHosted = bNowHosted;
+            bMinds = bNowMinds;
             bMill = Valley->CanDiscussMill(Index);
             Mode();
+            Recall();
         }
         const auto& State = Valley->State();
-        const auto& Who = State.People[Index];
-        if (Who.Activity != ActivityText->GetText().ToString())
-            ActivityText->SetText(FText::FromString(Who.Activity));
+        const FString Activity = Valley->PersonActivity(Index);
+        if (Activity != ActivityText->GetText().ToString())
+            ActivityText->SetText(FText::FromString(Activity));
+        if (FValeParley::Of(*Valley).Turns(Index) != Drawn) Recall();
+        if (bExchange) return;
         if (bFollowReply)
         {
             ReadReply();
@@ -390,13 +453,13 @@ public:
             if (!Greeting.IsEmpty() && !State.bAwaitingReply)
             {
                 if ((!bHosted && !bMill) || Greeting.Equals(Line->GetText().ToString(), ESearchCase::CaseSensitive))
-                    FollowUpHint->SetVisibility(EVisibility::Visible);
+                    Tell(TEXT("Just a greeting this time. Try a question below."));
                 Greeting.Reset();
             }
         }
         else
         {
-            const FString Updated = Answer(State, Who, Selected);
+            const FString Updated = Answer(*Valley, Index, Selected);
             if (Updated != Line->GetText().ToString()) Line->SetText(FText::FromString(Updated));
         }
     }
@@ -436,6 +499,23 @@ public:
             (bSend || (Line->GetCachedGeometry().GetLocalSize().X>1. &&
                 Valley->Notice().Equals(Valley->State().People[Index].Name+TEXT("    ")+OutLine,
                                          ESearchCase::CaseSensitive)));
+    }
+
+    // Type for the live review, or read back what the visitor can see.
+    bool VerifyMind(const FString* Words, FString& OutLine, FString& OutVoice)
+    {
+        if (!bMinds || !Input || !Line || !Valley.IsValid()) return false;
+        if (Words)
+        {
+            if (Busy()) return false;
+            Input->SetText(FText::FromString(*Words));
+            Submit();
+            return bWaiting;
+        }
+        OutLine = Line->GetText().ToString();
+        OutVoice = Spoke;
+        return bExchange && !bWaiting && !Spoke.IsEmpty() && Line->GetCachedGeometry().GetLocalSize().X > 1. &&
+            VoiceText->GetText().ToString().EndsWith(Spoke, ESearchCase::CaseSensitive);
     }
 
     bool VerifyLocal()
@@ -503,8 +583,10 @@ public:
 private:
     TWeakObjectPtr<UExplorerViewport> Client;
     TWeakObjectPtr<AValeWorld> Valley;
-    TSharedPtr<STextBlock> ActivityText, Line, FollowUpHint;
-    FString Greeting;
+    TSharedPtr<STextBlock> ActivityText, VoiceText, Line, FollowUpHint;
+    TSharedPtr<SScrollBox> Past;
+    // Spoke names the voice behind the answer now on show.
+    FString Greeting, First, Spoke;
     TSharedPtr<SBox> Options;
     TSharedPtr<SEditableTextBox> Input;
     int32 Index = INDEX_NONE;
@@ -515,6 +597,107 @@ private:
     bool bMill = false;
     bool bFollowReply = false;
     bool bPresetReview = false;
+    // With minds, an exchange replaces the topic line until a topic is chosen.
+    bool bMinds = false, bExchange = false, bWaiting = false;
+    int32 Mark = 0, Drawn = INDEX_NONE;
+
+    bool Hosted() const
+    {
+        const FValeLife& Life = FValeParley::Life(*Valley);
+        if (Life.HasMinds()) return !Life.VoiceOf(Index).IsEmpty();
+        return Index < FValeVillage::FirstPerson && Valley->CanAsk();
+    }
+
+    bool Busy() const
+    {
+        return bMinds ? bWaiting || FValeParley::Life(*Valley).ThinkingOf(Index) : Valley->State().bAwaitingReply;
+    }
+
+    void Tell(const FString& Note)
+    {
+        FollowUpHint->SetText(FText::FromString(Note));
+        FollowUpHint->SetVisibility(Note.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
+    }
+
+    void Wait()
+    {
+        bFollowReply = bExchange = bWaiting = true;
+        Greeting.Reset();
+        Spoke.Reset();
+        Mark = FValeParley::Of(*Valley).Turns(Index);
+        Tell(FString());
+        Progress(0.);
+    }
+
+    // Follow one typed question to its answer, or to an honest silence.
+    void Progress(double Now)
+    {
+        const auto& Parley = FValeParley::Of(*Valley);
+        const auto& Turns = Parley.With(Index);
+        if (Parley.Turns(Index) != Mark && !Turns.IsEmpty() && !Turns.Last().bVisitor)
+        {
+            const bool bShown = bExchange;
+            bWaiting = false;
+            bFollowReply = bExchange = true;
+            Spoke = Turns.Last().Voice;
+            Line->SetColorAndOpacity(Linen);
+            Line->SetText(FText::FromString(Turns.Last().Line));
+            Tell(FString());
+            Recall();
+            // Ready for the next question without reaching for the mouse. Leave
+            // the keys alone if the visitor has turned to a local topic.
+            if (Input && bShown) FSlateApplication::Get().SetKeyboardFocus(Input);
+        }
+        else if (!FValeParley::Life(*Valley).ThinkingOf(Index))
+        {
+            bWaiting = false;
+            if (bExchange)
+            {
+                Line->SetColorAndOpacity(Sage);
+                Line->SetText(FText::FromString(First + TEXT(" lets the question pass.")));
+            }
+            Tell(FValeParley::Life(*Valley).MindNotice());
+        }
+        else if (bExchange)
+        {
+            FString Text = First + TEXT(" is thinking");
+            for (int32 I = int32(Now * 1.7) % 4; I > 0; --I) Text += TEXT(" .");
+            Line->SetColorAndOpacity(Sage);
+            if (Text != Line->GetText().ToString()) Line->SetText(FText::FromString(Text));
+        }
+    }
+
+    // The last few turns with this person, newest last, and whose voice it is.
+    void Recall()
+    {
+        const auto& Parley = FValeParley::Of(*Valley);
+        const auto& Turns = Parley.With(Index);
+        Drawn = Parley.Turns(Index);
+        const FString Voice = !bMinds ? FString() : bExchange && !Spoke.IsEmpty() ? Spoke : FValeParley::Life(*Valley).VoiceOf(Index);
+        VoiceText->SetText(FText::FromString(TEXT("Voice   ") + Voice));
+        VoiceText->SetVisibility(Voice.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible);
+        int32 Last = Turns.Num();
+        // The latest answer is already on show in large type.
+        if (bExchange && !Spoke.IsEmpty() && Last && !Turns[Last-1].bVisitor) --Last;
+        Past->ClearChildren();
+        for (int32 I = FMath::Max(0, Last-4); I < Last; ++I)
+        {
+            const auto& Turn = Turns[I];
+            Past->AddSlot().Padding(0, 8, 0, 0)
+            [
+                SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().AutoWidth()
+                [ SNew(SBox).WidthOverride(62)[ Label(Turn.bVisitor ? FString(TEXT("You")) : First, 13, Turn.bVisitor ? Straw : Sage) ] ]
+                + SHorizontalBox::Slot().FillWidth(1)
+                [
+                    SNew(STextBlock).Font(Font(13)).WrapTextAt(404).ColorAndOpacity(Alpha(Linen, .76f))
+                        .Text(FText::FromString(Turn.Line))
+                ]
+            ];
+        }
+        Past->SetVisibility(bMinds && Last ? EVisibility::Visible : EVisibility::Collapsed);
+        Past->ScrollToEnd();
+    }
 
     FReply Leave()
     {
@@ -524,13 +707,16 @@ private:
 
     void Select(int32 Choice)
     {
-        if (!Valley.IsValid() || !Valley->State().People.IsValidIndex(Index)) return;
-        bFollowReply = false;
+        if (!Valley.IsValid() || Index >= Valley->Folk()) return;
+        const bool bRecall = bExchange;
+        bFollowReply = bExchange = false;
         Greeting.Reset();
+        Spoke.Reset();
         FollowUpHint->SetVisibility(EVisibility::Collapsed);
         Selected = Choice;
-        const auto& State = Valley->State();
-        Line->SetText(FText::FromString(Answer(State, State.People[Index], Choice)));
+        Line->SetColorAndOpacity(Linen);
+        Line->SetText(FText::FromString(Answer(*Valley, Index, Choice)));
+        if (bRecall) Recall();
     }
 
     TSharedRef<SWidget> Topic(int32 I)
@@ -624,13 +810,27 @@ private:
             if (bWasTyping) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this));
             return;
         }
+        FString Notice = bPresetReview ?
+            TEXT("This visit shares one preset question and Nell’s story with the server’s AI provider.") :
+            TEXT("Sending counts as a greeting. Your words and the resident’s story go to the server’s AI provider.");
+        if (bMinds)
+        {
+            // Name everyone who may read the words, including the stand-in.
+            const FValeLife& Life = FValeParley::Life(*Valley);
+            const FString Voice = Life.VoiceOf(Index);
+            const FString Other = Voice == TEXT("Claude") ? TEXT("Codex") : TEXT("Claude");
+            bool bOther = false;
+            for (int32 I = 0; I < FValeParley::Everyone; ++I) bOther |= Life.VoiceOf(I) == Other;
+            Notice = Index < FValeVillage::FirstPerson ? TEXT("Sending counts as a greeting. ") : TEXT("");
+            Notice += FString::Printf(TEXT("Your words and %s’s story go to %s’s command line tool"), *First, *Voice);
+            if (bOther) Notice += FString::Printf(TEXT(", or to %s if %s can’t answer"), *Other, *Voice);
+            Notice += TEXT(".");
+        }
         Options->SetContent(SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 11)
             [
                 SNew(STextBlock).WrapTextAt(470).Font(Font(14)).ColorAndOpacity(Sage)
-                    .Text(FText::FromString(bPresetReview ?
-                        TEXT("This visit shares one preset question and Nell’s story with the server’s AI provider.") :
-                        TEXT("Sending counts as a greeting. Your words and the resident’s story go to the server’s AI provider.")))
+                    .Text(FText::FromString(Notice))
             ]
             + SVerticalBox::Slot().AutoHeight()
             [
@@ -652,7 +852,7 @@ private:
                         .OnClicked(this, &SConversation::Submit)
                         .IsEnabled_Lambda([this]
                         {
-                            return !bPresetReview && Valley.IsValid() && !Valley->State().bAwaitingReply && Input &&
+                            return !bPresetReview && Valley.IsValid() && !Busy() && Input &&
                                 !Input->GetText().ToString().TrimStartAndEnd().IsEmpty();
                         })
                     [
@@ -661,8 +861,8 @@ private:
                             SNew(STextBlock).Font(Font(14, "Bold")).ColorAndOpacity(Pine)
                                 .Text_Lambda([this]
                                 {
-                                    return FText::FromString(Valley.IsValid() && Valley->State().bAwaitingReply
-                                        ? TEXT("Waiting…") : bPresetReview ? TEXT("Sent") : TEXT("Send to AI"));
+                                    return FText::FromString(Valley.IsValid() && Busy() ? TEXT("Waiting…") :
+                                        bPresetReview ? TEXT("Sent") : bMinds ? TEXT("Ask") : TEXT("Send to AI"));
                                 })
                         ]
                     ]
@@ -672,10 +872,21 @@ private:
 
     FReply Submit()
     {
-        if (!Input || !Valley.IsValid() || !Valley->CanAsk() || Valley->State().bAwaitingReply)
-            return FReply::Handled();
+        if (!Input || !Valley.IsValid() || !Hosted() || Busy()) return FReply::Handled();
         const FString Words = Input->GetText().ToString().TrimStartAndEnd();
         if (Words.IsEmpty()) return FReply::Handled();
+        if (bMinds)
+        {
+            if (Valley->Ask(Index, Words))
+            {
+                Input->SetText(FText::GetEmpty());
+                Wait();
+                Recall();
+            }
+            else Tell(Valley->State().bMeetingQueued ? First + TEXT(" is still saying hello. Ask again in a moment.") :
+                FString(TEXT("Use a single line of plain text, up to 240 characters.")));
+            return FReply::Handled();
+        }
         const bool bSent = Valley->Ask(Index, Words);
         if (bSent && !bPresetReview) Input->SetText(FText::GetEmpty());
         bFollowReply = true;
@@ -698,7 +909,16 @@ private:
     }
 };
 
+// The panel on screen. The client holds it as a plain widget.
+static TWeakPtr<SConversation> Open;
+
 #if !UE_BUILD_SHIPPING
+bool MindForCheck(const FString* Words, FString& OutLine, FString& OutVoice)
+{
+    const auto Active = Open.Pin();
+    return Active && Active->VerifyMind(Words, OutLine, OutVoice);
+}
+
 bool MillForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine)
 {
     return Active && StaticCastSharedPtr<SConversation>(Active)->VerifyMill(bSend,OutLine);
@@ -714,13 +934,15 @@ bool AnswerForCheck(TSharedPtr<SWidget> Active, bool bSend, FString& OutLine)
 bool UExplorerViewport::OpenConversation()
 {
     if (Conversation || PausePanel || !Valley.IsValid() || !GetWorld()) return false;
-    const int32 Index = Valley->Nearby();
+    const int32 Index = Valley->NearbyPerson();
     auto* PC = GetWorld()->GetFirstPlayerController();
-    if (!Valley->State().People.IsValidIndex(Index) || !PC || !PC->GetPawn()) return false;
+    if (Index == INDEX_NONE || !PC || !PC->GetPawn()) return false;
     ReleaseControls();
     PC->FlushPressedKeys();
     Valley->Visit(Index);
-    Conversation = SNew(Explorer::Conversation::SConversation, this, Valley.Get(), Index);
+    const auto Panel = SNew(Explorer::Conversation::SConversation, this, Valley.Get(), Index);
+    Explorer::Conversation::Open = Panel;
+    Conversation = Panel;
     AddViewportWidgetContent(Conversation.ToSharedRef(), 950);
     PC->SetShowMouseCursor(true);
     PC->SetInputMode(FInputModeUIOnly().SetWidgetToFocus(Conversation)

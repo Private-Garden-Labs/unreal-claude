@@ -14,6 +14,8 @@ Start with `.\Vale.ps1 status`. It reads the published and staged build IDs and 
 | Check the mill roof | `.\Vale.ps1 proof -Group Market` | Measure visible rain on both sides of the doorway and record the miller's work. |
 | Walk to the spring at both river levels | `.\Vale.ps1 proof -Group Spring,Spate -StopOnFailure` | Generate both itineraries with `walks.py`. With the ford closed, the camera must cross Bell Bridge before reaching the same spring. |
 | Check a reply in the game | `.\Vale.ps1 proof -Group Reply` | One fixed local answer for Nell, compared with what the player saw. No model request. |
+| Watch the four neighbours | `.\Vale.ps1 proof -Group Neighbours` | Routes, work, a followed visitor, shelter from rain, lit homes and sleep. On a Mac run the game with `-ValeVillage=1 -ValeHour=8 -ValeRain=0`. |
+| Let Claude and Codex speak | `bash Play-Mac.sh --check` or `.\Play-Minds.ps1 -Check` | Reports both logins without a model call. `-ValeServer -ValeAI -ValeMinds=1` with a private `-UserDir` makes six or seven live calls. |
 | Check one preview feature | `.\Vale.ps1 proof -Group Terrain` | Compact pass count and full log under `AsterVale/Saved/Vale` |
 | Check a release | `.\Vale.ps1 proof -VerifyDefaults -StopOnFailure` | Core suite including 8 stops, movement, people, water, walk and 4K profile. Omit `-VerifyDefaults` for custom player settings. Add affected groups from [Proof.ps1](AsterVale/Tools/Vale/Proof.ps1). |
 | Change the player map | [VALE.md](VALE.md) and [basin.py](AsterVale/Tools/Vale/basin.py) | Back up, capture live water, run the smallest fitting pass, reopen and check the package |

@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory=$true)]
     [ValidateSet('Boot','Terrain','Sound','Village','People','River','Tour','Profile','Journey','Gallery','All','Pressure','OriginalSky','Fen','Spring','Gully','Spate','Chamber',
-                 'Input','Cycling','Market','Weather','Scenery','Gorge','Household','Drowned','Riverbed','Authority','Flock','Swifts','Dry','Autumn','Belfry','Workers','Boughs','Layers','Miller','MillServer','Reply')]
+                 'Input','Cycling','Market','Weather','Scenery','Gorge','Household','Drowned','Riverbed','Authority','Flock','Swifts','Dry','Autumn','Belfry','Workers','Boughs','Layers','Miller','MillServer','Reply','Neighbours')]
     [string[]]$Group,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag='',
     [ValidateRange(1,999999997)][int]$Series=(Get-Random -Minimum 1 -Maximum 999999997),
@@ -28,7 +28,7 @@ $version=(Get-Content "$project\AsterVale.uproject" -Raw|ConvertFrom-Json).Engin
 $python=Join-Path $env:USERPROFILE "Epic Games\UE_$version\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe"
 $homeReview=Join-Path $project 'Saved\Vale\Review'
 if (!$Tag) { $Tag='Win'+$build }
-if ($Group -contains 'All') { $Group=@('Boot','Terrain','Tour','River','Dry','People','Miller','MillServer','Reply','Workers','Fen','Sound','Village','Gallery','Autumn','Flock','Swifts','Belfry','Journey','Spring','Spate','Chamber','Profile') }
+if ($Group -contains 'All') { $Group=@('Boot','Terrain','Tour','River','Dry','People','Miller','MillServer','Reply','Workers','Neighbours','Fen','Sound','Village','Gallery','Autumn','Flock','Swifts','Belfry','Journey','Spring','Spate','Chamber','Profile') }
 $outcomes=[Collections.Generic.List[object]]::new()
 $null=[IO.Directory]::CreateDirectory($homeReview)
 $reportPath=Join-Path $homeReview "$Tag-$Series.json"
@@ -259,6 +259,7 @@ foreach ($selected in $Group) {
             Invoke-ValeProofCase 'Workers' '-ValeWorkers' @{Rain=.11} @('VALE_CHECK Workers PASS')
             Invoke-ValeProofCase 'Sleep' '-ValeWorkers' @{Hour=1.5} @('VALE_CHECK Sleep PASS')
         }
+        Neighbours { Invoke-ValeProofCase 'Neighbours' '-ValeVillage=1' @{Hour=8} @('VALE_CHECK VillageRoutes PASS','VALE_CHECK VillageShelter PASS','VALE_CHECK VillageNight PASS') }
         Dry { Invoke-ValeProofCase 'Dry' '-ValeDay=10 -ValeAerial -ValeWaterAudit -ValeWaterPixels' @{Hour=16} }
         Autumn { Invoke-ValeProofCase 'Autumn' '-ValeDay=52 -ValeTour' @{Hour=9.43} }
         Riverbed { Invoke-ValeProofCase 'Water' '-ValeRiverCheck -ValeWaterPixels -ValeSiltCheck -ValeSunBudget' }

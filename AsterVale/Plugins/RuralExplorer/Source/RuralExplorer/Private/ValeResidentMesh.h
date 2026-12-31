@@ -14,7 +14,7 @@ class UProceduralMeshComponent;
 // Once per NPC. The sample's player rig, animation assets, cloth, headwear
 // and skin remain shared. Only this component's evaluated pose is adjusted.
 UCLASS(Transient, NotBlueprintable)
-class UValeResidentMesh final : public USkeletalMeshComponent
+class UValeResidentMesh : public USkeletalMeshComponent
 {
     GENERATED_BODY()
 public:
@@ -54,7 +54,8 @@ public:
     int32 Steps() const { return StepCount; }
 #endif
 
-private:
+protected:
+    // Neighbours share this solver with their own daily work.
     virtual void FinalizeBoneTransform() override;
 
     struct FPart

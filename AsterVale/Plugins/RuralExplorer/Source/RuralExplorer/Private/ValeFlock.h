@@ -66,6 +66,13 @@ private:
     void Steer(int32 Index,float Dt,const FValeState& State,const FVector& Player,float PlayerSpeed);
     void Place(FAnimal& Animal,float Dt,bool bClose);
     void ExchangeCalls(const FValeState& State,const FVector& Ear);
+    // Everybody on foot except the shepherd, refreshed once per update. Stays
+    // empty while the valley has no neighbours, so the review is unchanged.
+    TArray<FVector,TInlineAllocator<8>> Company;
+    FVector Shepherd=FVector::ZeroVector;
+    float Bell=BIG_NUMBER;
+    bool bLived=false;
+    void Listen();
 #if !UE_BUILD_SHIPPING
     TWeakObjectPtr<class ACameraActor> Lens;
     int32 AnimalsSeen=0,NumberMoving=0,Alarmed=0,Browsing=0,Planted=0;

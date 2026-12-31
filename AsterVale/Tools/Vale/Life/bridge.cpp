@@ -1,6 +1,7 @@
 // Narrow C ABI for Python's ctypes. Unreal includes the same model directly.
 // No Unreal, stdlib object layout, JSON parser or Python headers cross the ABI.
 #include "../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeLife.Model.h"
+#include "../../../Plugins/RuralExplorer/Source/RuralExplorer/Private/ValeVillage.Model.h"
 
 #ifdef _WIN32
 #define VALE_API extern "C" __declspec(dllexport)
@@ -169,4 +170,54 @@ VALE_API const char* change(int* Data, int Length, int Seconds, int Who, int Pro
     int I = 0;
     W.Fields([&](const char*, const char*, int Value, int, int) { Data[I++] = Value; });
     return Result;
+}
+
+// The neighbours keep no saved state. Their day follows from eight plain facts,
+// in the order of Village::Scene, so none of these calls needs a snapshot.
+VALE_API const char* neighbour(int I, int Key)
+{
+    if (I < 0 || I >= Village::Count) return nullptr;
+    const Village::Neighbour& P = Village::Folk[I];
+    const char* Values[] = { P.Id, P.Name, P.Role, P.Home, P.Voice, P.Goal };
+    return Key >= 0 && Key < 6 ? Values[Key] : nullptr;
+}
+
+VALE_API int neighbour_age(int I)
+{
+    return I >= 0 && I < Village::Count ? Village::Folk[I].Age : 0;
+}
+
+VALE_API const char* wish(int Index)
+{
+    return Index >= 0 && Index < int(Village::Wish::Limit) ? Village::Wishes[Index] : nullptr;
+}
+
+VALE_API const char* spot(int Index)
+{
+    return Index >= 0 && Index < int(Village::Spot::Limit) ? Village::Spots[Index] : nullptr;
+}
+
+VALE_API int deeds() { return int(Village::Deed::Limit); }
+VALE_API int wish_minutes() { return Village::WishMinutes; }
+
+VALE_API int season(int Day)
+{
+    World W;
+    W.Second = Bound(Day - 1, 0, MaxAge / DaySeconds) * DaySeconds;
+    return W.Season();
+}
+
+// The errand and the wishes this person may agree to in this scene.
+VALE_API const char* errand(const int* Facts, int Who, int* Values)
+{
+    if (!Facts || !Values || Who < 0 || Who >= Village::Count || Facts[1] < 0 || Facts[1] >= 1440) return nullptr;
+    const Village::Scene S{ Facts[0], Facts[1], Facts[2], Facts[3], Facts[4], Facts[5], Facts[6], Facts[7] };
+    const Village::Errand E = Village::Now(Who, S);
+    Values[0] = E.Until;
+    Values[1] = int(E.Where);
+    Values[2] = int(E.Work);
+    Values[3] = 0;
+    for (int I = 0; I < int(Village::Wish::Limit); ++I)
+        if (Village::MayWish(Who, Village::Wish(I), S)) Values[3] |= 1 << I;
+    return E.Task;
 }
